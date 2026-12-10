@@ -1,8 +1,38 @@
-# Backend_Cotizador
+# Backend_Cotizador · Kotiza
 
-Backend del cotizador del ecosistema CycloNet (nombre comercial por definir).
+API de **Kotiza, cotizador inteligente** (ecosistema CycloNet). Express + Prisma + PostgreSQL.
 
-El negocio (tenant) configura los parámetros del cotizador, recibe las cotizaciones de sus clientes, las aprueba y las lleva a una agenda interna o externa. Hoy el cotizador vive en la landing de CycloNet con sus parámetros en Authoriza; esta app lo saca de Authoriza.
+El negocio (tenant) configura su cotizador, recibe las cotizaciones de sus clientes, las aprueba y las lleva a una agenda interna o externa. Hoy el cotizador vive en la landing de CycloNet con sus parámetros en Authoriza; esta app lo saca de Authoriza.
 
-- **Authoriza:** identidad (JWT), roles y facturación del ecosistema.
+El catálogo de cada negocio se arma con **unidades constructivas** (UC): las piezas mínimas con precio de su sector (una consulta, un examen, el honorario del cirujano, un recargo por domicilio). La cotización del cliente es la suma de las UC que aplican según sus respuestas. Primer sector: **salud** (`prisma/datos/salud.ts`).
+
+- **Authoriza:** identidad (JWT), roles y facturación del ecosistema (pendiente de integrar).
 - **FactoNet:** el tenant paga ahí las facturas de Authoriza.
+
+## Arrancar en local
+
+```bash
+npm install
+cp .env.example .env      # puerto 4400; DATABASE_URL es opcional al principio
+npm run dev               # http://localhost:4400/api
+```
+
+Sin `DATABASE_URL` la API sirve el catálogo desde `prisma/datos` (sirve para trabajar el frontend). Con base de datos:
+
+```bash
+npm run prisma:migrate -- --name inicial
+npm run prisma:seed
+```
+
+## Endpoints
+
+| Método | Ruta | Qué devuelve |
+| --- | --- | --- |
+| GET | `/api/estado` | Estado y origen del catálogo |
+| GET | `/api/sectores` | Sectores (los inactivos salen como "pronto") |
+| GET | `/api/sectores/:slug` | Sector con especialidades, categorías y referencia de precios |
+| GET | `/api/sectores/:slug/unidades?especialidades=a,b&categoria=&q=` | Unidades constructivas; `sugerida` indica si vienen marcadas para esas especialidades |
+
+## Precios de referencia
+
+Rangos estimados del mercado particular en Colombia 2026 (marcados así en `fuente`). Falta cargar la tarifa oficial SOAT en UVB (Circular Externa 047 de 2025; UVB 2026 = $12.110, Resolución 3488 de 2025) y validar los CUPS que hoy están en `null`.
