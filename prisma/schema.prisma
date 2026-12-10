@@ -1,0 +1,109 @@
+// Kotiza · modelo de datos
+//
+// Cada sector (salud primero) tiene su catálogo de UNIDADES CONSTRUCTIVAS:
+// las piezas mínimas con precio con las que se arma una cotización
+// (una consulta, un examen, una sesión, el honorario de un cirujano,
+// un recargo por domicilio). Un negocio elige las que ofrece, les pone
+// su precio y con ellas se arman las preguntas que ve su cliente.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Sector {
+  id           String               @id @default(cuid())
+  slug         String               @unique
+  nombre       String
+  descripcion  String
+  icono        String
+  activo       Boolean              @default(true)
+  orden        Int                  @default(0)
+  // Referencia de precios del sector (en salud: UVB del manual tarifario SOAT)
+  referencia   Json?
+  especialidades Especialidad[]
+  categorias   CategoriaUnidad[]
+  unidades     UnidadConstructiva[]
+  creadoEn     DateTime             @default(now())
+  actualizadoEn DateTime            @updatedAt
+}
+
+model Especialidad {
+  id          String   @id @default(cuid())
+  sectorId    String
+  sector      Sector   @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  slug        String
+  nombre      String
+  descripcion String
+  icono       String
+  orden       Int      @default(0)
+  unidades    UnidadEspecialidad[]
+
+  @@unique([sectorId, slug])
+}
+
+model CategoriaUnidad {
+  id          String   @id @default(cuid())
+  sectorId    String
+  sector      Sector   @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  slug        String
+  nombre      String
+  descripcion String
+  icono       String
+  orden       Int      @default(0)
+  unidades    UnidadConstructiva[]
+
+  @@unique([sectorId, slug])
+}
+
+enum TipoUnidad {
+  SERVICIO    // se vende tal cual: una consulta, un examen
+  COMPONENTE  // parte de un servicio mayor: honorarios, derechos de sala, insumos
+  RECARGO     // ajusta el total: domicilio, horario nocturno, prioridad
+}
+
+enum ModoPrecio {
+  FIJO        // pesos
+  PORCENTAJE  // sobre el subtotal
+}
+
+model UnidadConstructiva {
+  id            String          @id @default(cuid())
+  sectorId      String
+  sector        Sector          @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  categoriaId   String
+  categoria     CategoriaUnidad @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+  codigo        String          // código interno estable, p. ej. SAL-CON-001
+  cups          String?         // código CUPS cuando aplica (salud)
+  nombre        String
+  resumen       String          // una línea, lo que ve el cliente
+  unidad        String          // "por consulta", "por examen", "por sesión"
+  tipo          TipoUnidad      @default(SERVICIO)
+  modo          ModoPrecio      @default(FIJO)
+  precioMin     Int             // en pesos (o puntos porcentuales si modo = PORCENTAJE)
+  precioMax     Int
+  precioSugerido Int
+  fuente        String          // de dónde sale la referencia
+  duracionMin   Int?            // minutos aproximados
+  orden         Int             @default(0)
+  activo        Boolean         @default(true)
+  especialidades UnidadEspecialidad[]
+
+  @@unique([sectorId, codigo])
+  @@index([categoriaId])
+}
+
+model UnidadEspecialidad {
+  unidadId       String
+  unidad         UnidadConstructiva @relation(fields: [unidadId], references: [id], onDelete: Cascade)
+  especialidadId String
+  especialidad   Especialidad       @relation(fields: [especialidadId], references: [id], onDelete: Cascade)
+  // Viene marcada por defecto al elegir la especialidad
+  sugerida       Boolean            @default(true)
+
+  @@id([unidadId, especialidadId])
+}

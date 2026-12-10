@@ -1,0 +1,31 @@
+import express, { type ErrorRequestHandler } from 'express'
+import cors from 'cors'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
+import { ZodError } from 'zod'
+import { sectores } from './rutas/sectores'
+import { cuenta } from './rutas/cuenta'
+import { origenCatalogo } from './lib/catalogo'
+
+const origenes = (process.env.CORS_ORIGINS || 'http://localhost:9300').split(',').map((s) => s.trim())
+
+export const app = express()
+
+app.disable('x-powered-by')
+app.use(helmet())
+app.use(cors({ origin: origenes, credentials: true }))
+app.use(express.json({ limit: '1mb' }))
+app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }))
+
+app.get('/api/estado', (_req, res) => res.json({ ok: true, servicio: 'kotiza', catalogo: origenCatalogo(), hora: new Date().toISOString() }))
+app.use('/api/sectores', sectores)
+app.use('/api/cuenta', cuenta)
+
+app.use((_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }))
+
+const errores: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof ZodError) return res.status(400).json({ error: 'Datos inválidos', detalle: err.flatten() })
+  console.error(err)
+  res.status(500).json({ error: 'Error interno' })
+}
+app.use(errores)
