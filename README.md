@@ -36,3 +36,7 @@ npm run prisma:seed
 ## Precios de referencia
 
 Rangos estimados del mercado particular en Colombia 2026 (marcados así en `fuente`). Falta cargar la tarifa oficial SOAT en UVB (Circular Externa 047 de 2025; UVB 2026 = $12.110, Resolución 3488 de 2025) y validar los CUPS que hoy están en `null`.
+
+## Despliegue
+
+Contenedor `cyclonet-kotiza-api` en el EC2, detrás de nginx en `https://api.cyclonet.com.co/api/kotiza/`. Pasos en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md); cada merge a `master` despliega solo.
