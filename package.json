@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Kotiza · API del cotizador inteligente (Express + Prisma + PostgreSQL)",
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
     "probar:sesion": "tsx scripts/probar-sesion.ts",
     "prisma:generate": "prisma generate",
