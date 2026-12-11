@@ -41,6 +41,8 @@ model Especialidad {
   descripcion String
   icono       String
   orden       Int      @default(0)
+  /// Tipo de equipo en Magenta (mantenimiento): puente para las órdenes de trabajo
+  equipoMagenta String?
   unidades    UnidadEspecialidad[]
 
   @@unique([sectorId, slug])
@@ -89,6 +91,7 @@ model UnidadConstructiva {
   precioSugerido Int
   fuente        String          // de dónde sale la referencia
   duracionMin   Int?            // minutos aproximados
+  costo         String?         // tipo de costo en Magenta: LABOR, PARTS, TRANSPORT u OTHER (mantenimiento)
   orden         Int             @default(0)
   activo        Boolean         @default(true)
   especialidades UnidadEspecialidad[]
@@ -106,4 +109,103 @@ model UnidadEspecialidad {
   sugerida       Boolean            @default(true)
 
   @@id([unidadId, especialidadId])
+}
+
+// ---------------------------------------------------------------------------
+// Cuentas, negocios y cotizaciones
+//
+// La cuenta es la de CycloNet (Authoriza): aquí no hay contraseñas. El plan
+// pagado lo dice Authoriza (contrato de Kotiza) y se paga en FactoNet; aquí
+// se guarda lo último que respondió para no depender de él en cada visita.
+// ---------------------------------------------------------------------------
+
+model Cuenta {
+  /// id del usuario en Authoriza (sub del JWT)
+  id            String    @id
+  correo        String
+  tenantId      String?
+  /// Inicio de la prueba gratuita (30 días del plan Negocio)
+  pruebaInicio  DateTime  @default(now())
+  /// Último plan pagado que confirmó Authoriza ('basico' | 'negocio' | 'pro'); null = sin plan pagado
+  planPagado    String?
+  /// Topes del contrato en Authoriza (variables kotiza*), si los trae
+  planLimites   Json?
+  planContrato  String?
+  planRevisado  DateTime?
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+  negocios      Negocio[]
+}
+
+/// Un cotizador: su catálogo con precios, su marca, su enlace (QR) y sus cotizaciones
+model Negocio {
+  /// Lo genera la app (uuid) para crear el negocio sin esperar a la red
+  id             String       @id @db.Uuid
+  cuentaId       String
+  cuenta         Cuenta       @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+  /// Enlace público fijo: no cambia aunque cambie el nombre (el QR impreso sigue sirviendo)
+  slug           String       @unique
+  nombre         String
+  sector         String
+  ciudad         String?
+  especialidades String[]
+  /// código de la unidad constructiva → precio del negocio
+  unidades       Json
+  /// { logo, principal, acento }
+  marca          Json
+  whatsapp       String?
+  creadoEn       DateTime     @default(now())
+  actualizadoEn  DateTime     @updatedAt
+  cotizaciones   Cotizacion[]
+
+  @@index([cuentaId, creadoEn])
+}
+
+enum EstadoCotizacion {
+  NUEVA
+  EN_CHAT
+  CERRADA
+  DESCARTADA
+}
+
+/// Lo que armó el cliente final en el cotizador público
+model Cotizacion {
+  id             String           @id @default(uuid()) @db.Uuid
+  negocioId      String           @db.Uuid
+  negocio        Negocio          @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  creadoEn       DateTime         @default(now())
+  clienteNombre  String
+  clienteCelular String?
+  /// [{ nombre, cantidad, precio }]
+  items          Json
+  /// [{ nombre, valor }]
+  ajustes        Json
+  total          Float
+  rangoMin       Float
+  rangoMax       Float
+  nota           String?
+  estado         EstadoCotizacion @default(NUEVA)
+
+  @@index([negocioId, creadoEn])
+}
+
+/// Lo que cobra cada negocio por cada unidad. De aquí aprende Kotiza los
+/// precios que sugiere a quien empieza (por ciudad o en todo el país).
+/// Sin relación con Negocio a propósito: si un negocio se borra, lo que
+/// enseñó se queda.
+model PrecioObservado {
+  negocioId     String
+  codigo        String
+  cuentaId      String
+  sector        String
+  /// Ciudad normalizada (sin tildes, en minúscula)
+  ciudad        String?
+  modo          ModoPrecio
+  precio        Float
+  /// El negocio cambió el precio de referencia: vale más para aprender
+  ajustado      Boolean    @default(false)
+  actualizadoEn DateTime   @default(now())
+
+  @@id([negocioId, codigo])
+  @@index([sector, codigo])
 }

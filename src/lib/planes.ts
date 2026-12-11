@@ -2,9 +2,11 @@
  * Planes de Kotiza: se miden por cuántos cotizadores (negocios) tiene la
  * cuenta y cuántas cotizaciones recibe al mes entre todos.
  *
- * PRECIOS: propuesta inicial (COP, IVA incluido). Se cobran como paquetes de
- * Authoriza y se pagan en FactoNet; mientras esos paquetes no existan, la
- * cuenta queda en la prueba y luego en el plan Gratis.
+ * Los planes pagos son paquetes de Authoriza (KOTIZA BÁSICO, NEGOCIO y PRO,
+ * seeds/kotiza-planes.seed.ts) y se pagan en FactoNet. Gratis es el contrato
+ * de uso KOTIZA BASE. Precio y topes de Authoriza mandan sobre esta copia,
+ * que se usa para mostrar los planes y cuando Authoriza no responde: si
+ * cambias un valor aquí, cámbialo también allá.
  */
 
 export type ClavePlan = 'gratis' | 'basico' | 'negocio' | 'pro'
@@ -53,15 +55,46 @@ export interface EstadoPlan {
   prueba: { activa: boolean; inicio: string; fin: string; diasRestantes: number }
 }
 
+/** Topes del contrato en Authoriza (variables kotiza*). */
+export interface LimitesContrato { negocios?: number; cotizacionesMes?: number | null; sinMarca?: boolean }
+
+/** En Authoriza "sin límite" es 999999 (nunca 0). */
+export const ILIMITADO = 999999
+
+/** Clave del plan según el nombre del paquete de Authoriza; null = KOTIZA BASE (Gratis) u otro. */
+export function claveDePaquete(nombre: string | null | undefined): Exclude<ClavePlan, 'gratis'> | null {
+  const n = String(nombre ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  if (!n.startsWith('KOTIZA')) return null
+  if (n.includes('PRO')) return 'pro'
+  if (n.includes('NEGOCIO')) return 'negocio'
+  if (n.includes('BASICO')) return 'basico'
+  return null
+}
+
 const DIA = 86_400_000
 
 /** Plan que rige hoy: el pagado; si no hay, el de la prueba mientras dure; luego Gratis. */
-export function estadoPlan(cuenta: { pruebaInicio: string; plan: ClavePlan | null }, ahora = Date.now()): EstadoPlan {
+export function estadoPlan(
+  cuenta: { pruebaInicio: string | Date; planPagado: string | null; planLimites?: unknown },
+  ahora = Date.now(),
+): EstadoPlan {
   const inicio = new Date(cuenta.pruebaInicio).getTime()
   const fin = inicio + PRUEBA.dias * DIA
-  const activa = !cuenta.plan && ahora < fin
+  const pagado = PLANES.some((p) => p.clave === cuenta.planPagado && p.clave !== 'gratis') ? (cuenta.planPagado as ClavePlan) : null
+  const activa = !pagado && ahora < fin
+  let p = plan(pagado ?? (activa ? PRUEBA.plan : 'gratis'))
+  // Lo que diga el contrato en Authoriza manda sobre la copia local
+  const l = (pagado ? cuenta.planLimites : null) as LimitesContrato | null
+  if (l) {
+    p = {
+      ...p,
+      ...(typeof l.negocios === 'number' && l.negocios > 0 ? { negocios: l.negocios } : {}),
+      ...(l.cotizacionesMes !== undefined ? { cotizacionesMes: l.cotizacionesMes === null || l.cotizacionesMes >= ILIMITADO ? null : l.cotizacionesMes } : {}),
+      ...(typeof l.sinMarca === 'boolean' ? { marcaKotiza: !l.sinMarca } : {}),
+    }
+  }
   return {
-    plan: plan(cuenta.plan ?? (activa ? PRUEBA.plan : 'gratis')),
+    plan: p,
     prueba: { activa, inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(), diasRestantes: activa ? Math.ceil((fin - ahora) / DIA) : 0 },
   }
 }

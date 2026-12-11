@@ -2,6 +2,7 @@ import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { catalogo } from '../lib/catalogo'
+import { exigirBase } from '../lib/base'
 import { datos } from '../lib/negocios'
 
 /**
@@ -9,6 +10,8 @@ import { datos } from '../lib/negocios'
  * cliente final cotiza sin registrarse. Solo sale lo que el cliente necesita.
  */
 export const publico = Router()
+
+publico.use(exigirBase)
 
 const slug = (s: unknown) => String(s).slice(0, 60)
 

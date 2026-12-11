@@ -25,8 +25,8 @@ async function main() {
     })
 
     const esp: Record<string, string> = {}
-    // equipoMagenta vive solo en los datos (puente con Magenta), no en la base
-    for (const [i, { equipoMagenta: _m, ...e }] of d.especialidades.entries()) {
+    // equipoMagenta: tipo de equipo en Magenta (puente para las órdenes de trabajo)
+    for (const [i, e] of d.especialidades.entries()) {
       const r = await prisma.especialidad.upsert({
         where: { sectorId_slug: { sectorId: sector.id, slug: e.slug } },
         update: { ...e, orden: i },
@@ -58,6 +58,8 @@ async function main() {
         precioMin, precioMax, precioSugerido,
         fuente: u.tipo === 'RECARGO' ? d.fuentes.FUENTE_RECARGO : d.fuentes.FUENTE_MERCADO,
         duracionMin: u.duracionMin ?? null,
+        // Tipo de costo en Magenta (solo mantenimiento)
+        costo: s.slug === 'mantenimiento' ? (u.costo ?? 'LABOR') : null,
         orden: i,
       } as const
       const r = await prisma.unidadConstructiva.upsert({

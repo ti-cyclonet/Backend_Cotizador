@@ -19,7 +19,9 @@ app.use(cors({ origin: origenes, credentials: true }))
 app.use(express.json({ limit: '1mb' }))
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }))
 
-app.get('/api/estado', (_req, res) => res.json({ ok: true, servicio: 'kotiza', catalogo: origenCatalogo(), hora: new Date().toISOString() }))
+app.get('/api/estado', (_req, res) => res.json({
+  ok: true, servicio: 'kotiza', catalogo: origenCatalogo(), base: Boolean(process.env.DATABASE_URL), hora: new Date().toISOString(),
+}))
 app.use('/api/sectores', sectores)
 app.use('/api/cuenta', cuenta)
 app.use('/api/negocios', negocios)

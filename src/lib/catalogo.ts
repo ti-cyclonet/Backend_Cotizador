@@ -19,7 +19,7 @@ export interface UnidadVista {
   tipo: string; modo: string; precio: { min: number; max: number; sugerido: number }
   fuente: string; duracionMin: number | null; categoria: string
   especialidades: { slug: string; sugerida: boolean }[]; sugerida: boolean
-  /** Tipo de costo en la orden de trabajo de Magenta (solo con datos locales) */
+  /** Tipo de costo en la orden de trabajo de Magenta (mantenimiento) */
   costo?: string
 }
 
@@ -103,7 +103,10 @@ const base = {
     if (!s) return null
     return {
       slug: s.slug, nombre: s.nombre, descripcion: s.descripcion, icono: s.icono, activo: s.activo, referencia: s.referencia,
-      especialidades: s.especialidades.map((e) => ({ slug: e.slug, nombre: e.nombre, descripcion: e.descripcion, icono: e.icono, totalUnidades: e._count.unidades })),
+      especialidades: s.especialidades.map((e) => ({
+        slug: e.slug, nombre: e.nombre, descripcion: e.descripcion, icono: e.icono, totalUnidades: e._count.unidades,
+        ...(e.equipoMagenta ? { equipoMagenta: e.equipoMagenta } : {}),
+      })),
       categorias: s.categorias.map((c) => ({ slug: c.slug, nombre: c.nombre, descripcion: c.descripcion, icono: c.icono })),
     }
   },
@@ -128,6 +131,7 @@ const base = {
         precio: { min: u.precioMin, max: u.precioMax, sugerido: u.precioSugerido },
         fuente: u.fuente, duracionMin: u.duracionMin, categoria: u.categoria.slug,
         especialidades: esp, sugerida: sugeridaPara(esp, f.especialidades),
+        ...(u.costo ? { costo: u.costo } : {}),
       }
     })
   },

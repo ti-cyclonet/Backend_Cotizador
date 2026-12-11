@@ -11,18 +11,26 @@ Hágalo en este orden. El paso 5 (merge a `master`) dispara el despliegue autom�
 
 ## 1. Authoriza
 
-Authoriza ya trae en sus seeds la app **Kotiza**, el rol `userKotiza` y el paquete **KOTIZA BASE**, y acepta `https://kotiza.cyclonet.com.co` en CORS. Se crean al arrancar Authoriza con la versión de `master`.
+Authoriza trae en sus seeds la app **Kotiza**, el rol `userKotiza`, el contrato de uso **KOTIZA BASE** (plan Gratis) y los planes pagos **KOTIZA BÁSICO**, **KOTIZA NEGOCIO** y **KOTIZA PRO** (`seeds/kotiza-planes.seed.ts`, con sus topes como variables de uso de Kotiza). Acepta `https://kotiza.cyclonet.com.co` en CORS y deja que el backend de Kotiza cambie el plan con la clave interna (`auth/internal/upgrade-plan`). Todo se crea al arrancar Authoriza con la versión de `master`: despliegue Authoriza **antes** que Kotiza.
 
-## 2. Base de datos (por ahora, ninguna)
+Los precios se cambian en Authoriza (panel de paquetes); el seed no los pisa. Si cambian los topes, cámbielos también en `src/lib/planes.ts`.
 
-Sin `DATABASE_URL`, la API sirve el catálogo desde `prisma/datos` (`/api/estado` responde `"catalogo":"datos locales"`). Cuando haga falta guardar datos:
+## 2. Base de datos (KotizaDB)
+
+Kotiza guarda en PostgreSQL las cuentas, los negocios (cotizadores), las cotizaciones de los clientes y los precios de los que aprende para sugerir. Sin `DATABASE_URL` la API no arranca en producción. Cree las bases en el RDS del ecosistema:
 
 ```bash
 PGPASSWORD='<DB_PASSWORD>' psql -h cyclonet-db.c29kws0qk0kv.us-east-1.rds.amazonaws.com -U cyclonet_admin -d postgres \
   -c 'CREATE DATABASE "KotizaDB";' -c 'CREATE DATABASE kotiza_staging;'
 ```
 
-Agregue `KOTIZA_DATABASE_URL` al `.env` del servidor y `DATABASE_URL: ${KOTIZA_DATABASE_URL}` al servicio; el workflow corre `prisma migrate deploy` solo si hay `DATABASE_URL` y carpeta `prisma/migrations`. El seed: `docker exec cyclonet-kotiza-api npx tsx prisma/seed.ts`.
+Agregue al `.env` del servidor (`/opt/cyclonet/deploy/.env`):
+
+```bash
+KOTIZA_DATABASE_URL=postgresql://cyclonet_admin:<DB_PASSWORD>@cyclonet-db.c29kws0qk0kv.us-east-1.rds.amazonaws.com:5432/KotizaDB?schema=public&sslmode=require
+```
+
+No hay que correr nada a mano: al arrancar, el contenedor aplica las migraciones (`prisma migrate deploy`) y carga el catálogo de sectores (`prisma/seed.ts`, idempotente). Antes de que hubiera base, los negocios se guardaban en un archivo (`datos-locales`); eso ya no existe y no hay nada que migrar (nunca llegó a producción).
 
 ## 3. Código y servicio en el servidor
 
@@ -51,21 +59,13 @@ En `/opt/cyclonet/deploy/docker-compose.prod.yml`, agregue el servicio junto a `
       AUTHORIZA_API_URL: http://cyclonet-authoriza-api:3000
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       FACTONET_URL: https://billing.cyclonet.com.co
-    volumes:
-      # Negocios publicados (QR) mientras no haya base: sin el volumen se pierden en cada despliegue
-      - kotiza-datos:/app/datos-locales
+      # KotizaDB: cuentas, negocios, cotizaciones y precios aprendidos
+      DATABASE_URL: ${KOTIZA_DATABASE_URL}
     ports:
       - "127.0.0.1:4400:4400"
     depends_on:
       - authoriza-api
     restart: unless-stopped
-```
-
-Y declare el volumen al final del archivo, en `volumes:` (créelo si no existe):
-
-```yaml
-volumes:
-  kotiza-datos:
 ```
 
 Valide con `docker-compose -f docker-compose.prod.yml config --services | grep kotiza`.
@@ -88,4 +88,18 @@ El bloque `location /api/kotiza/` está en la copia local `deploy/nginx/cyclonet
 
 - `https://api.cyclonet.com.co/api/kotiza/estado` responde `{"ok":true,"servicio":"kotiza",...}`.
 - `https://api.cyclonet.com.co/api/kotiza/sectores` devuelve los sectores.
+- `/api/kotiza/estado` dice `"catalogo":"base de datos","base":true`.
 - `/api/kotiza/cuenta` sin token responde 401; con un token de otra app, 403.
+- En la app, Planes muestra los precios de Authoriza (si Authoriza no responde, el botón Elegir queda deshabilitado).
+
+## 6. Frontend (Amplify)
+
+Variables de entorno de la app `kotiza.cyclonet.com.co`:
+
+| Variable | Valor |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | `https://api.cyclonet.com.co/api/kotiza` |
+| `NEXT_PUBLIC_AUTHORIZA_URL` | `https://api.cyclonet.com.co/api/auth` (igual que Magenta: nginx lo lleva a Authoriza) |
+| `NEXT_PUBLIC_FACTONET_URL` | `https://billing.cyclonet.com.co` |
+| `NEXT_PUBLIC_SITE_URL` | `https://kotiza.cyclonet.com.co` (enlaces y QR de cada negocio) |
+| `NEXT_PUBLIC_LANDING_URL` | `https://cyclonet.com.co/kotiza/` |

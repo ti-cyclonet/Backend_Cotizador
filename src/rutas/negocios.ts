@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { exigirCuenta } from '../lib/authoriza'
+import { exigirBase } from '../lib/base'
 import { datos, LimitePlan, type Negocio } from '../lib/negocios'
 
 /**
@@ -9,7 +10,7 @@ import { datos, LimitePlan, type Negocio } from '../lib/negocios'
  */
 export const negocios = Router()
 
-negocios.use(exigirCuenta)
+negocios.use(exigirCuenta, exigirBase)
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido')
 const id = z.string().uuid('Negocio inválido')
@@ -17,6 +18,8 @@ const id = z.string().uuid('Negocio inválido')
 const esquema = z.object({
   nombre: z.string().trim().max(60).default(''),
   sector: z.string().trim().min(1).max(40),
+  // Ciudad donde atiende: con ella Kotiza sugiere los precios de su zona
+  ciudad: z.string().trim().max(60).nullable().default(null).transform((v) => v || null),
   especialidades: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   // Recargos en porcentaje pueden ser negativos (descuentos)
   unidades: z.record(z.string().max(30), z.number().finite().min(-100).max(500_000_000))
@@ -41,7 +44,7 @@ negocios.get('/', async (req, res, next) => {
 
 negocios.put('/:id', async (req, res, next) => {
   try {
-    const n = await datos.guardar(req.cuenta!.id, id.parse(req.params.id), esquema.parse(req.body))
+    const n = await datos.guardar(req.cuenta!, id.parse(req.params.id), esquema.parse(req.body))
     res.json(vista(n))
   } catch (e) {
     if (e instanceof LimitePlan) return res.status(403).json({ error: e.message, code: e.codigo })
