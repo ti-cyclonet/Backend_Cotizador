@@ -25,4 +25,5 @@ ENV NODE_ENV=production
 ENV PORT=4400
 EXPOSE 4400
 USER node
-CMD ["node", "dist/src/server.js"]
+# Al arrancar: migraciones de KotizaDB y catálogo de sectores (idempotente), luego la API
+CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts && node dist/src/server.js"]

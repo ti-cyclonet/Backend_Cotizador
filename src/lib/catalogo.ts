@@ -4,16 +4,14 @@
  * prisma/datos (útil para trabajar el frontend sin base de datos).
  */
 import { prisma } from './prisma'
-import {
-  sectorSalud, especialidadesSalud, categoriasSalud, unidadesSalud, sectoresProximos, FUENTES,
-} from '../../prisma/datos/salud'
+import { SECTORES, sectoresProximos, type DatosSector } from '../../prisma/datos'
 
 export interface FiltrosUnidades { especialidades: string[]; categoria?: string; q?: string }
 
 export interface SectorResumen { slug: string; nombre: string; descripcion: string; icono: string; activo: boolean; totalUnidades: number }
 export interface SectorDetalle extends Omit<SectorResumen, 'totalUnidades'> {
   referencia: unknown
-  especialidades: { slug: string; nombre: string; descripcion: string; icono: string; totalUnidades: number }[]
+  especialidades: { slug: string; nombre: string; descripcion: string; icono: string; totalUnidades: number; equipoMagenta?: string }[]
   categorias: { slug: string; nombre: string; descripcion: string; icono: string }[]
 }
 export interface UnidadVista {
@@ -21,6 +19,8 @@ export interface UnidadVista {
   tipo: string; modo: string; precio: { min: number; max: number; sugerido: number }
   fuente: string; duracionMin: number | null; categoria: string
   especialidades: { slug: string; sugerida: boolean }[]; sugerida: boolean
+  /** Tipo de costo en la orden de trabajo de Magenta (mantenimiento) */
+  costo?: string
 }
 
 const conBase = () => Boolean(process.env.DATABASE_URL)
@@ -29,38 +29,41 @@ export const origenCatalogo = () => (conBase() ? 'base de datos' : 'datos locale
 const sugeridaPara = (esp: { slug: string; sugerida: boolean }[], filtro: string[]) =>
   (filtro.length ? esp.filter((e) => filtro.includes(e.slug)) : esp).some((e) => e.sugerida)
 
-const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const normal = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /* ---------------- datos locales ---------------- */
 
 const espDe = (lista: string[]) => lista.map((s) => ({ slug: s.replace('?', ''), sugerida: !s.endsWith('?') }))
+const datosDe = (slug: string): DatosSector | undefined => SECTORES.find((d) => d.sector.slug === slug)
 
 const local = {
   sectores(): SectorResumen[] {
     return [
-      { ...sectorSalud, activo: true, totalUnidades: unidadesSalud.length },
+      ...SECTORES.map((d) => ({ ...d.sector, activo: true, totalUnidades: d.unidades.length })),
       ...sectoresProximos.map((s) => ({ ...s, activo: false, totalUnidades: 0 })),
     ].sort((a, b) => a.orden - b.orden).map(({ orden: _o, referencia: _r, ...s }: any) => s)
   },
   sector(slug: string): SectorDetalle | null {
-    if (slug === sectorSalud.slug) {
+    const d = datosDe(slug)
+    if (d) {
       return {
-        slug: sectorSalud.slug, nombre: sectorSalud.nombre, descripcion: sectorSalud.descripcion, icono: sectorSalud.icono,
-        activo: true, referencia: sectorSalud.referencia,
-        especialidades: especialidadesSalud.map((e) => ({
-          ...e, totalUnidades: unidadesSalud.filter((u) => u.especialidades.some((s) => s.replace('?', '') === e.slug)).length,
+        slug: d.sector.slug, nombre: d.sector.nombre, descripcion: d.sector.descripcion, icono: d.sector.icono,
+        activo: true, referencia: d.sector.referencia,
+        especialidades: d.especialidades.map((e) => ({
+          ...e, totalUnidades: d.unidades.filter((u) => u.especialidades.some((s) => s.replace('?', '') === e.slug)).length,
         })),
-        categorias: categoriasSalud,
+        categorias: d.categorias,
       }
     }
     const p = sectoresProximos.find((s) => s.slug === slug)
     return p ? { slug: p.slug, nombre: p.nombre, descripcion: p.descripcion, icono: p.icono, activo: false, referencia: null, especialidades: [], categorias: [] } : null
   },
   unidades(slug: string, f: FiltrosUnidades): UnidadVista[] | null {
-    if (slug !== sectorSalud.slug) return sectoresProximos.some((s) => s.slug === slug) ? [] : null
+    const d = datosDe(slug)
+    if (!d) return sectoresProximos.some((s) => s.slug === slug) ? [] : null
     const q = f.q ? normal(f.q) : ''
-    const ordenCat = (c: string) => categoriasSalud.findIndex((x) => x.slug === c)
-    return unidadesSalud
+    const ordenCat = (c: string) => d.categorias.findIndex((x) => x.slug === c)
+    return d.unidades
       .map((u, i) => ({ u, i, esp: espDe(u.especialidades) }))
       .filter(({ u, esp }) =>
         (!f.categoria || u.categoria === f.categoria) &&
@@ -71,9 +74,10 @@ const local = {
         codigo: u.codigo, cups: u.cups, nombre: u.nombre, resumen: u.resumen, unidad: u.unidad,
         tipo: u.tipo ?? 'SERVICIO', modo: u.modo ?? 'FIJO',
         precio: { min: u.precio[0], max: u.precio[1], sugerido: u.precio[2] },
-        fuente: u.tipo === 'RECARGO' ? FUENTES.FUENTE_RECARGO : FUENTES.FUENTE_MERCADO,
+        fuente: u.tipo === 'RECARGO' ? d.fuentes.FUENTE_RECARGO : d.fuentes.FUENTE_MERCADO,
         duracionMin: u.duracionMin ?? null, categoria: u.categoria,
         especialidades: esp, sugerida: sugeridaPara(esp, f.especialidades),
+        ...(slug === 'mantenimiento' ? { costo: u.costo ?? 'LABOR' } : {}),
       }))
   },
 }
@@ -99,7 +103,10 @@ const base = {
     if (!s) return null
     return {
       slug: s.slug, nombre: s.nombre, descripcion: s.descripcion, icono: s.icono, activo: s.activo, referencia: s.referencia,
-      especialidades: s.especialidades.map((e) => ({ slug: e.slug, nombre: e.nombre, descripcion: e.descripcion, icono: e.icono, totalUnidades: e._count.unidades })),
+      especialidades: s.especialidades.map((e) => ({
+        slug: e.slug, nombre: e.nombre, descripcion: e.descripcion, icono: e.icono, totalUnidades: e._count.unidades,
+        ...(e.equipoMagenta ? { equipoMagenta: e.equipoMagenta } : {}),
+      })),
       categorias: s.categorias.map((c) => ({ slug: c.slug, nombre: c.nombre, descripcion: c.descripcion, icono: c.icono })),
     }
   },
@@ -124,6 +131,7 @@ const base = {
         precio: { min: u.precioMin, max: u.precioMax, sugerido: u.precioSugerido },
         fuente: u.fuente, duracionMin: u.duracionMin, categoria: u.categoria.slug,
         especialidades: esp, sugerida: sugeridaPara(esp, f.especialidades),
+        ...(u.costo ? { costo: u.costo } : {}),
       }
     })
   },
