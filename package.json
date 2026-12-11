@@ -10,6 +10,7 @@
     "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
     "probar:sesion": "tsx scripts/probar-sesion.ts",
+    "probar:negocios": "tsx scripts/probar-negocios.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",

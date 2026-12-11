@@ -21,6 +21,9 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/prisma ./prisma
+# Negocios publicados mientras no haya base (montar como volumen: ver docs/DESPLIEGUE.md)
+RUN mkdir -p /app/datos-locales && chown node:node /app/datos-locales
+ENV KOTIZA_DATOS_DIR=/app/datos-locales
 ENV NODE_ENV=production
 ENV PORT=4400
 EXPOSE 4400

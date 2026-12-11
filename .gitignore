@@ -5,4 +5,6 @@ coverage/
 .env.*
 !.env.example
 *.log
+# Negocios publicados sin base de datos (src/lib/negocios.ts)
+datos-locales/
 .DS_Store

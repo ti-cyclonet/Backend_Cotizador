@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken'
 
 process.env.AUTHORIZA_JWT_SECRET = 'clave-de-prueba-local'
 process.env.FACTONET_URL = 'http://localhost:4202'
+process.env.KOTIZA_DATOS_DIR = require('node:path').join(require('node:os').tmpdir(), 'kotiza-prueba-sesion')
 
 async function main() {
   const { app } = await import('../src/app')

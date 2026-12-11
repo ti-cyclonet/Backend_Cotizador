@@ -36,6 +36,8 @@ export interface UCDato {
   tipo?: TipoUC
   modo?: ModoUC
   duracionMin?: number
+  /** Tipo de costo en la orden de trabajo de Magenta (CostKind); por defecto LABOR */
+  costo?: 'LABOR' | 'PARTS' | 'TRANSPORT' | 'OTHER'
 }
 
 const FUENTE_MERCADO = 'Referencia de mercado particular, Colombia 2026 (estimada; revisar)'
@@ -156,11 +158,11 @@ export const unidadesSalud: UCDato[] = [
 
 /** Sectores que vienen después: se muestran como "próximamente". */
 export const sectoresProximos = [
-  { slug: 'belleza', nombre: 'Belleza y estética', descripcion: 'Spas, peluquerías y tratamientos', icono: 'Sparkles', orden: 2 },
-  { slug: 'legal', nombre: 'Servicios legales', descripcion: 'Abogados, notarías y asesorías', icono: 'Scale', orden: 3 },
-  { slug: 'construccion', nombre: 'Construcción', descripcion: 'Obras, reformas y acabados', icono: 'HardHat', orden: 4 },
-  { slug: 'tecnologia', nombre: 'Tecnología', descripcion: 'Software, soporte y equipos', icono: 'Code2', orden: 5 },
-  { slug: 'eventos', nombre: 'Eventos', descripcion: 'Bodas, fiestas y empresariales', icono: 'PartyPopper', orden: 6 },
+  { slug: 'belleza', nombre: 'Belleza y estética', descripcion: 'Spas, peluquerías y tratamientos', icono: 'Sparkles', orden: 3 },
+  { slug: 'legal', nombre: 'Servicios legales', descripcion: 'Abogados, notarías y asesorías', icono: 'Scale', orden: 4 },
+  { slug: 'construccion', nombre: 'Construcción', descripcion: 'Obras, reformas y acabados', icono: 'HardHat', orden: 5 },
+  { slug: 'tecnologia', nombre: 'Tecnología', descripcion: 'Software, páginas web y desarrollo', icono: 'Code2', orden: 6 },
+  { slug: 'eventos', nombre: 'Eventos', descripcion: 'Bodas, fiestas y empresariales', icono: 'PartyPopper', orden: 7 },
 ]
 
 export const FUENTES = { FUENTE_MERCADO, FUENTE_RECARGO }

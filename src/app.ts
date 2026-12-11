@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit'
 import { ZodError } from 'zod'
 import { sectores } from './rutas/sectores'
 import { cuenta } from './rutas/cuenta'
+import { negocios } from './rutas/negocios'
+import { publico } from './rutas/publico'
 import { origenCatalogo } from './lib/catalogo'
 
 const origenes = (process.env.CORS_ORIGINS || 'http://localhost:9300').split(',').map((s) => s.trim())
@@ -20,6 +22,8 @@ app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draf
 app.get('/api/estado', (_req, res) => res.json({ ok: true, servicio: 'kotiza', catalogo: origenCatalogo(), hora: new Date().toISOString() }))
 app.use('/api/sectores', sectores)
 app.use('/api/cuenta', cuenta)
+app.use('/api/negocios', negocios)
+app.use('/api/publico', publico)
 
 app.use((_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }))
 

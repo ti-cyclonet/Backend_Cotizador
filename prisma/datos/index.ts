@@ -1,0 +1,24 @@
+/**
+ * Todos los sectores activos de Kotiza. Para agregar uno: un archivo con su
+ * sector, especialidades, categorías y unidades, y sumarlo aquí.
+ */
+import type { UCDato } from './salud'
+import { sectorSalud, especialidadesSalud, categoriasSalud, unidadesSalud, sectoresProximos, FUENTES } from './salud'
+import { sectorMantenimiento, especialidadesMantenimiento, categoriasMantenimiento, unidadesMantenimiento, FUENTES_MANTENIMIENTO } from './mantenimiento'
+
+export interface DatosSector {
+  sector: { slug: string; nombre: string; descripcion: string; icono: string; orden: number; referencia: Record<string, unknown> }
+  /** equipoMagenta: tipo de equipo de Magenta al que corresponde (solo mantenimiento) */
+  especialidades: { slug: string; nombre: string; descripcion: string; icono: string; equipoMagenta?: string }[]
+  categorias: { slug: string; nombre: string; descripcion: string; icono: string }[]
+  unidades: UCDato[]
+  fuentes: { FUENTE_MERCADO: string; FUENTE_RECARGO: string }
+}
+
+export const SECTORES: DatosSector[] = [
+  { sector: sectorSalud, especialidades: especialidadesSalud, categorias: categoriasSalud, unidades: unidadesSalud, fuentes: FUENTES },
+  { sector: sectorMantenimiento, especialidades: especialidadesMantenimiento, categorias: categoriasMantenimiento, unidades: unidadesMantenimiento, fuentes: FUENTES_MANTENIMIENTO },
+]
+
+export { sectoresProximos }
+export type { UCDato }

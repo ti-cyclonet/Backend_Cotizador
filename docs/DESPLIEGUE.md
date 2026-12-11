@@ -51,11 +51,21 @@ En `/opt/cyclonet/deploy/docker-compose.prod.yml`, agregue el servicio junto a `
       AUTHORIZA_API_URL: http://cyclonet-authoriza-api:3000
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       FACTONET_URL: https://billing.cyclonet.com.co
+    volumes:
+      # Negocios publicados (QR) mientras no haya base: sin el volumen se pierden en cada despliegue
+      - kotiza-datos:/app/datos-locales
     ports:
       - "127.0.0.1:4400:4400"
     depends_on:
       - authoriza-api
     restart: unless-stopped
+```
+
+Y declare el volumen al final del archivo, en `volumes:` (créelo si no existe):
+
+```yaml
+volumes:
+  kotiza-datos:
 ```
 
 Valide con `docker-compose -f docker-compose.prod.yml config --services | grep kotiza`.
