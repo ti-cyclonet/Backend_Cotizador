@@ -14,6 +14,19 @@ import { registrarPrecios } from './precios'
 
 export interface MarcaNegocio { logo: string | null; principal: string; acento: string }
 
+/** Portada que ve el cliente antes de cotizar (la arma el negocio). */
+export interface Presentacion {
+  activa: boolean
+  titulo: string
+  texto: string
+  /** Foto de portada (data URL reducido en el navegador) */
+  portada: string | null
+  destacados: string[]
+  direccion: string
+  horario: string
+  boton: string
+}
+
 export interface Negocio {
   id: string
   cuentaId: string
@@ -25,11 +38,13 @@ export interface Negocio {
   unidades: Record<string, number>
   marca: MarcaNegocio
   whatsapp: string | null
+  presentacion: Presentacion | null
   creado: string
   actualizado: string
 }
 
 export type DatosNegocio = Pick<Negocio, 'nombre' | 'sector' | 'ciudad' | 'especialidades' | 'unidades' | 'marca' | 'whatsapp'>
+  & { presentacion?: Presentacion | null }
 
 export type EstadoCotizacion = 'nueva' | 'en-chat' | 'cerrada' | 'descartada'
 
@@ -60,7 +75,7 @@ type CotizacionDb = Prisma.CotizacionGetPayload<object>
 const aNegocio = (n: NegocioDb): Negocio => ({
   id: n.id, cuentaId: n.cuentaId, slug: n.slug, nombre: n.nombre, sector: n.sector, ciudad: n.ciudad,
   especialidades: n.especialidades, unidades: n.unidades as Record<string, number>, marca: n.marca as unknown as MarcaNegocio,
-  whatsapp: n.whatsapp, creado: n.creadoEn.toISOString(), actualizado: n.actualizadoEn.toISOString(),
+  whatsapp: n.whatsapp, presentacion: (n.presentacion as unknown as Presentacion | null) ?? null, creado: n.creadoEn.toISOString(), actualizado: n.actualizadoEn.toISOString(),
 })
 
 const aCotizacion = (c: CotizacionDb): Cotizacion => ({
@@ -147,6 +162,7 @@ export const datos = {
     const campos = {
       nombre: d.nombre, sector: d.sector, ciudad: d.ciudad, especialidades: d.especialidades,
       unidades: d.unidades, marca: d.marca as unknown as Prisma.InputJsonValue, whatsapp: d.whatsapp,
+      ...(d.presentacion === undefined ? {} : { presentacion: d.presentacion ? (d.presentacion as unknown as Prisma.InputJsonValue) : Prisma.DbNull }),
     }
     let n: NegocioDb | null = null
     if (previo) {
