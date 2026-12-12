@@ -30,6 +30,18 @@ const esquema = z.object({
     principal: color,
     acento: color,
   }),
+  // Portada antes de cotizar; null = sin portada; sin el campo (app vieja) no se toca
+  presentacion: z.object({
+    activa: z.boolean(),
+    titulo: z.string().trim().max(80).default(''),
+    texto: z.string().trim().max(500).default(''),
+    // Foto reducida en el navegador (WebP de 1080 px); el tope evita guardar imágenes enormes
+    portada: z.string().max(700_000).regex(/^data:image\/(png|jpeg|webp);base64,/, 'Portada inválida').nullable().default(null),
+    destacados: z.array(z.string().trim().min(1).max(60)).max(4).default([]),
+    direccion: z.string().trim().max(120).default(''),
+    horario: z.string().trim().max(120).default(''),
+    boton: z.string().trim().max(30).default(''),
+  }).nullable().optional(),
   whatsapp: z.string().trim().max(20).nullable().default(null)
     .transform((v) => (v ? v.replace(/\D/g, '') : null))
     .refine((v) => v === null || (v.length >= 7 && v.length <= 15), 'Número de WhatsApp inválido'),
