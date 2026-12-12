@@ -39,6 +39,8 @@ publico.get('/:slug', async (req, res, next) => {
       nombre: n.nombre,
       marca: n.marca,
       whatsapp: n.whatsapp,
+      // Solo si el negocio la encendió
+      presentacion: n.presentacion?.activa ? n.presentacion : null,
       sector: n.sector,
       categorias: sector?.categorias ?? [],
       unidades,

@@ -154,6 +154,8 @@ model Negocio {
   /// { logo, principal, acento }
   marca          Json
   whatsapp       String?
+  /// Portada que ve el cliente antes de cotizar: { activa, titulo, texto, portada, destacados, direccion, horario, boton }
+  presentacion   Json?
   creadoEn       DateTime     @default(now())
   actualizadoEn  DateTime     @updatedAt
   cotizaciones   Cotizacion[]
