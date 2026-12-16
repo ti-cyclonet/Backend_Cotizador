@@ -56,7 +56,7 @@ async function main() {
         tipo: u.tipo ?? 'SERVICIO',
         modo: u.modo ?? 'FIJO',
         precioMin, precioMax, precioSugerido,
-        fuente: u.tipo === 'RECARGO' ? d.fuentes.FUENTE_RECARGO : d.fuentes.FUENTE_MERCADO,
+        fuente: u.fuente ?? (u.tipo === 'RECARGO' ? d.fuentes.FUENTE_RECARGO : d.fuentes.FUENTE_MERCADO),
         duracionMin: u.duracionMin ?? null,
         // Tipo de costo en Magenta (solo mantenimiento)
         costo: s.slug === 'mantenimiento' ? (u.costo ?? 'LABOR') : null,
