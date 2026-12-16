@@ -44,6 +44,8 @@ export interface UCDato {
   duracionMin?: number
   /** Tipo de costo en la orden de trabajo de Magenta (CostKind); por defecto LABOR */
   costo?: 'LABOR' | 'PARTS' | 'TRANSPORT' | 'OTHER'
+  /** De dónde sale el precio, si no es la fuente general del sector */
+  fuente?: string
 }
 
 const FUENTE_MERCADO = 'Referencia de mercado particular, Colombia 2026 (estimada; revisar)'
