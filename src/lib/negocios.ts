@@ -251,9 +251,9 @@ export const datos = {
   },
 
   /** La cotización con la cita que pidió el cliente. */
-  async nuevaConCita(n: Negocio, c: NuevaCotizacion, m: Momento & { servicios: Servicio[] }): Promise<{ cotizacionId: string; cita: Cita }> {
+  async nuevaConCita(n: Negocio, c: NuevaCotizacion, m: Momento & { servicios: Servicio[]; correo: string | null }): Promise<{ cotizacionId: string; cita: Cita }> {
     const resumen = c.items.map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.nombre}` : i.nombre)).join(', ').slice(0, 500)
-    return agenda.pedir(n, m, { nombre: c.cliente.nombre, celular: c.cliente.celular!, resumen, nota: c.nota }, aFila(n.id, c))
+    return agenda.pedir(n, m, { nombre: c.cliente.nombre, celular: c.cliente.celular!, correo: m.correo, resumen, nota: c.nota }, aFila(n.id, c))
   },
 
   async estadoCotizacion(negocioId: string, id: string, estado: EstadoCotizacion): Promise<Cotizacion | null> {

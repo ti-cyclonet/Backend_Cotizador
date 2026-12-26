@@ -5,7 +5,7 @@ import { catalogo } from '../lib/catalogo'
 import { exigirBase } from '../lib/base'
 import { datos } from '../lib/negocios'
 import { agenda } from '../lib/agenda'
-import { fecha, hora, responderError } from './agenda'
+import { correo, fecha, hora, responderError } from './agenda'
 
 /**
  * Página pública de cada negocio (la que abre el QR). No pide cuenta: el
@@ -89,6 +89,8 @@ const cotizacion = z.object({
   cita: z.object({
     fecha, hora,
     servicios: z.array(z.object({ id: z.string().min(1).max(80), cantidad: z.number().int().min(1).max(99) })).min(1).max(60),
+    // Opcional: para confirmarle y recordarle
+    correo,
   }).nullable().default(null),
 }).refine((c) => !c.cita || (c.cliente.celular ?? '').replace(/\D/g, '').length >= 7, 'Para la cita necesitamos tu celular')
 

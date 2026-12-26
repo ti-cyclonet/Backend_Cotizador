@@ -3,6 +3,7 @@ import { Prisma, type EstadoCita as EstadoDb } from '@prisma/client'
 import { prisma } from './prisma'
 import { catalogo } from './catalogo'
 import type { Negocio } from './negocios'
+import { avisos, recordatorioAl } from './avisos'
 import { AGENDA_INICIAL, duracionCita, hayCupo, horasLibres, instante, type ConfigAgenda } from './horarios'
 
 /**
@@ -24,7 +25,7 @@ export interface Cita {
   cotizacionId: string | null
   inicio: string
   fin: string
-  cliente: { nombre: string; celular: string | null }
+  cliente: { nombre: string; celular: string | null; correo: string | null }
   servicios: string
   nota: string | null
   estado: EstadoCita
@@ -46,7 +47,7 @@ export const estadoCita = (c: Pick<CitaDb, 'estado' | 'venceEn'>, ahora = Date.n
 
 export const aCita = (c: CitaDb): Cita => ({
   id: c.id, clave: c.clave, cotizacionId: c.cotizacionId, inicio: c.inicio.toISOString(), fin: c.fin.toISOString(),
-  cliente: { nombre: c.clienteNombre, celular: c.clienteCelular }, servicios: c.servicios, nota: c.nota,
+  cliente: { nombre: c.clienteNombre, celular: c.clienteCelular, correo: c.clienteCorreo }, servicios: c.servicios, nota: c.nota,
   estado: estadoCita(c), vence: c.venceEn?.toISOString() ?? null, canceloCliente: c.canceloCliente, creado: c.creadoEn.toISOString(),
 })
 
@@ -122,10 +123,10 @@ export const agenda = {
   },
 
   /** Guarda la cotización y su cita juntas: si la hora se ocupó, no se guarda ninguna. */
-  async pedir(n: Negocio, m: Momento & { servicios: Servicio[] }, d: { nombre: string; celular: string; resumen: string; nota: string | null }, cotizacion: Prisma.CotizacionUncheckedCreateInput) {
+  async pedir(n: Negocio, m: Momento & { servicios: Servicio[] }, d: { nombre: string; celular: string; correo: string | null; resumen: string; nota: string | null }, cotizacion: Prisma.CotizacionUncheckedCreateInput) {
     const config = await agenda.config(n.id)
     const duracion = await duracionPara(n, config, m.servicios)
-    return enTurno(n.id, async (tx) => {
+    const r = await enTurno(n.id, async (tx) => {
       const dias = config.activa ? await libres(tx, n.id, config, duracion) : []
       if (!dias.find((x) => x.fecha === m.fecha)?.horas.includes(m.hora)) throw OCUPADA()
       const activas = await tx.cita.count({ where: { ...ocupan(n.id, new Date(), new Date(Date.now() + 400 * DIA)), clienteCelular: d.celular } })
@@ -135,11 +136,13 @@ export const agenda = {
       const cita = await tx.cita.create({
         data: {
           negocioId: n.id, cotizacionId: c.id, clave: nuevaClave(), inicio, fin: new Date(inicio.getTime() + duracion * 60_000),
-          clienteNombre: d.nombre, clienteCelular: d.celular, servicios: d.resumen, nota: d.nota, venceEn: plazo(inicio),
+          clienteNombre: d.nombre, clienteCelular: d.celular, clienteCorreo: d.correo, servicios: d.resumen, nota: d.nota, venceEn: plazo(inicio),
         },
       })
       return { cotizacionId: c.id, cita: aCita(cita) }
     })
+    avisos.negocio(r.cita.id, 'pedida')
+    return r
   },
 
   /** Las del rango y todas las que esperan respuesta. */
@@ -152,9 +155,9 @@ export const agenda = {
   },
 
   /** La crea el negocio: queda confirmada. Fuera de horario se permite; encima de otra cita, solo si insiste. */
-  async crear(negocioId: string, d: Momento & { minutos: number; cliente: { nombre: string; celular: string | null }; servicios: string; nota: string | null; cotizacionId: string | null; forzar: boolean }) {
+  async crear(negocioId: string, d: Momento & { minutos: number; cliente: { nombre: string; celular: string | null; correo: string | null }; servicios: string; nota: string | null; cotizacionId: string | null; forzar: boolean }) {
     const config = await agenda.config(negocioId)
-    return enTurno(negocioId, async (tx) => {
+    const r = await enTurno(negocioId, async (tx) => {
       const inicio = instante(d.fecha, d.hora)
       const fin = new Date(inicio.getTime() + d.minutos * 60_000)
       if (!d.forzar) await revisarChoque(tx, negocioId, config, { inicio, fin })
@@ -163,17 +166,21 @@ export const agenda = {
       const c = await tx.cita.create({
         data: {
           negocioId, cotizacionId: cot?.id ?? null, clave: nuevaClave(), inicio, fin, clienteNombre: d.cliente.nombre,
-          clienteCelular: d.cliente.celular, servicios: d.servicios, nota: d.nota, estado: 'CONFIRMADA',
+          clienteCelular: d.cliente.celular, clienteCorreo: d.cliente.correo, servicios: d.servicios, nota: d.nota, estado: 'CONFIRMADA',
+          recordatorioEn: recordatorioAl(inicio),
         },
       })
       return aCita(c)
     })
+    if (inicio(r) > Date.now()) avisos.cliente(r.id, 'confirmada')
+    return r
   },
 
   async cambiar(negocioId: string, id: string, a: { accion: 'confirmar' | 'cancelar' | 'atendida' | 'no-asistio' } | ({ accion: 'mover' } & Momento), forzar: boolean) {
     const config = await agenda.config(negocioId)
-    return enTurno(negocioId, async (tx) => {
-      const c = await tx.cita.findFirst({ where: { id, negocioId } })
+    let previo: CitaDb | null = null
+    const r = await enTurno(negocioId, async (tx) => {
+      const c = previo = await tx.cita.findFirst({ where: { id, negocioId } })
       if (!c) return null
       let data: Prisma.CitaUpdateInput
       if (a.accion === 'cancelar') data = { estado: 'CANCELADA', venceEn: null, canceloCliente: false }
@@ -184,7 +191,7 @@ export const agenda = {
         const inicio = a.accion === 'mover' ? instante(a.fecha, a.hora) : c.inicio
         const fin = new Date(inicio.getTime() + minutosDe(c) * 60_000)
         if (!forzar) await revisarChoque(tx, negocioId, config, { inicio, fin }, c.id)
-        data = { estado: 'CONFIRMADA', venceEn: null, inicio, fin }
+        data = { estado: 'CONFIRMADA', venceEn: null, inicio, fin, recordatorioEn: recordatorioAl(inicio) }
       }
       const r = await tx.cita.update({ where: { id }, data })
       // Al confirmar, la cotización deja de estar "nueva": ya la atendió
@@ -193,6 +200,8 @@ export const agenda = {
       }
       return aCita(r)
     })
+    if (r && previo) avisarCambio(previo, r)
+    return r
   },
 
   /* ---------- enlace del cliente (sin cuenta) ---------- */
@@ -212,6 +221,7 @@ export const agenda = {
       data: { estado: 'CANCELADA', venceEn: null, canceloCliente: true },
     })
     if (!r.count) throw new ErrorAgenda('NO_SE_PUEDE', 'Esta cita ya no se puede cancelar.')
+    avisos.negocio(c.id, 'cancelada')
   },
 
   /** El cliente pide otra hora: el negocio la vuelve a confirmar. */
@@ -225,9 +235,10 @@ export const agenda = {
       const inicio = instante(m.fecha, m.hora)
       await tx.cita.update({
         where: { id: c.id },
-        data: { inicio, fin: new Date(inicio.getTime() + minutosDe(c) * 60_000), estado: 'PENDIENTE', venceEn: plazo(inicio) },
+        data: { inicio, fin: new Date(inicio.getTime() + minutosDe(c) * 60_000), estado: 'PENDIENTE', venceEn: plazo(inicio), avisoVenceEn: null, recordatorioEn: null },
       })
     })
+    avisos.negocio(cita.id, 'cambiada')
   },
 }
 
@@ -235,6 +246,17 @@ export const agenda = {
 export const sePuedeMover = (c: Pick<CitaDb, 'estado' | 'venceEn' | 'inicio'>) => {
   const e = estadoCita(c)
   return e === 'vencida' || ((e === 'pendiente' || e === 'confirmada') && c.inicio.getTime() > Date.now())
+}
+
+const inicio = (c: Pick<Cita, 'inicio'>) => new Date(c.inicio).getTime()
+
+/** Le escribe al cliente solo si algo cambió para él y la cita no ha pasado. */
+function avisarCambio(antes: CitaDb, r: Cita) {
+  if (inicio(r) <= Date.now()) return
+  const movio = antes.inicio.getTime() !== inicio(r)
+  if (r.estado === 'cancelada' && antes.estado !== 'CANCELADA') avisos.cliente(r.id, 'cancelada')
+  else if (r.estado === 'confirmada' && movio) avisos.cliente(r.id, 'movida')
+  else if (r.estado === 'confirmada' && antes.estado !== 'CONFIRMADA') avisos.cliente(r.id, 'confirmada')
 }
 
 async function revisarChoque(tx: Tx, negocioId: string, config: ConfigAgenda, x: { inicio: Date; fin: Date }, excepto?: string) {

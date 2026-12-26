@@ -13,6 +13,8 @@ Hágalo en este orden. El paso 5 (merge a `master`) dispara el despliegue autom�
 
 Authoriza trae en sus seeds la app **Kotiza**, el rol `userKotiza`, el contrato de uso **KOTIZA BASE** (plan Gratis) y los planes pagos **KOTIZA BÁSICO**, **KOTIZA NEGOCIO** y **KOTIZA PRO** (`seeds/kotiza-planes.seed.ts`, con sus topes como variables de uso de Kotiza). Acepta `https://kotiza.cyclonet.com.co` en CORS y deja que el backend de Kotiza cambie el plan con la clave interna (`auth/internal/upgrade-plan`). Todo se crea al arrancar Authoriza con la versión de `master`: despliegue Authoriza **antes** que Kotiza.
 
+Los correos de la agenda (citas pedidas, confirmadas, cambiadas, canceladas, por vencer y recordatorios) los envía Authoriza con la plantilla `KOTIZA_CITA`, que también se crea al arrancar. Kotiza la llama con `INTERNAL_API_KEY`: no necesita variables nuevas. `APP_URL` solo hace falta si la app no está en `https://kotiza.cyclonet.com.co`. La API revisa cada 5 minutos los avisos por vencer y los recordatorios.
+
 Los precios se cambian en Authoriza (panel de paquetes); el seed no los pisa. Si cambian los topes, cámbielos también en `src/lib/planes.ts`.
 
 ## 2. Base de datos (KotizaDB)
