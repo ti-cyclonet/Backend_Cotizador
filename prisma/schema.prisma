@@ -156,9 +156,13 @@ model Negocio {
   whatsapp       String?
   /// Portada que ve el cliente antes de cotizar: { activa, titulo, texto, portada, destacados, direccion, horario, boton }
   presentacion   Json?
+  /// Horarios de atención y reglas para pedir cita (ConfigAgenda en src/lib/horarios.ts); null = nunca la configuró
+  agenda         Json?
   creadoEn       DateTime     @default(now())
   actualizadoEn  DateTime     @updatedAt
   cotizaciones   Cotizacion[]
+  citas          Cita[]
+  bloqueos       BloqueoAgenda[]
 
   @@index([cuentaId, creadoEn])
 }
@@ -187,8 +191,55 @@ model Cotizacion {
   rangoMax       Float
   nota           String?
   estado         EstadoCotizacion @default(NUEVA)
+  citas          Cita[]
 
   @@index([negocioId, creadoEn])
+}
+
+enum EstadoCita {
+  PENDIENTE
+  CONFIRMADA
+  CANCELADA
+  ATENDIDA
+  NO_ASISTIO
+}
+
+/// La pide el cliente al terminar su cotización (o la crea el negocio) y el negocio la confirma
+model Cita {
+  id             String      @id @default(uuid()) @db.Uuid
+  negocioId      String      @db.Uuid
+  negocio        Negocio     @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  cotizacionId   String?     @db.Uuid
+  cotizacion     Cotizacion? @relation(fields: [cotizacionId], references: [id], onDelete: SetNull)
+  /// Clave larga y al azar del enlace con el que el cliente ve, mueve o cancela su cita
+  clave          String      @unique
+  inicio         DateTime
+  fin            DateTime
+  clienteNombre  String
+  clienteCelular String?
+  servicios      String
+  nota           String?
+  estado         EstadoCita  @default(PENDIENTE)
+  /// Mientras el negocio responde la hora queda apartada; pasado este momento se libera
+  venceEn        DateTime?
+  canceloCliente Boolean     @default(false)
+  creadoEn       DateTime    @default(now())
+  actualizadoEn  DateTime    @updatedAt
+
+  @@index([negocioId, inicio])
+  @@index([cotizacionId])
+}
+
+/// Ratos en que el negocio no atiende (un festivo, unas vacaciones)
+model BloqueoAgenda {
+  id        String   @id @default(uuid()) @db.Uuid
+  negocioId String   @db.Uuid
+  negocio   Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  inicio    DateTime
+  fin       DateTime
+  motivo    String?
+
+  @@index([negocioId, fin])
 }
 
 /// Lo que cobra cada negocio por cada unidad. De aquí aprende Kotiza los
