@@ -29,6 +29,7 @@ const config = z.object({
   diasAdelante: z.number().int().min(1).max(90),
   duracionBase: z.number().int().min(5).max(720),
   duraciones: z.record(z.string().max(30), z.number().int().min(5).max(720)).refine((d) => Object.keys(d).length <= 300),
+  avisos: z.boolean().default(true),
 }).refine((c) => !c.activa || Object.values(c.dias).some((f) => f.length), 'Pon al menos un día de atención')
 
 /** Los errores de agenda van con su código para que la app sepa qué ofrecer. */
@@ -95,10 +96,12 @@ rutasAgenda.get('/citas', async (req, res, next) => {
 })
 
 export const celular = z.string().trim().max(20).nullable().default(null).transform((v) => (v ? v.replace(/[^\d+]/g, '') || null : null))
+/** Opcional; vacío = sin correo */
+export const correo = z.preprocess((v) => (typeof v === 'string' && !v.trim() ? null : v), z.string().trim().toLowerCase().max(120).email('Revisa el correo').nullable().default(null))
 const nueva = z.object({
   fecha, hora,
   minutos: z.number().int().min(5).max(720),
-  cliente: z.object({ nombre: z.string().trim().min(2).max(80), celular }),
+  cliente: z.object({ nombre: z.string().trim().min(2).max(80), celular, correo }),
   servicios: z.string().trim().max(500).default(''),
   nota: z.string().trim().max(500).nullable().default(null),
   cotizacionId: uuid.nullable().default(null),
