@@ -23,12 +23,14 @@ export interface ConfigAgenda {
   duracionBase: number
   /** Minutos que puso el negocio: código del servicio → minutos */
   duraciones: Record<string, number>
+  /** Correos al negocio cuando le piden, cambian o cancelan una cita */
+  avisos: boolean
 }
 
 export const AGENDA_INICIAL: ConfigAgenda = {
   activa: false,
   dias: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, [{ desde: '08:00', hasta: '12:00' }, { desde: '14:00', hasta: '18:00' }]])),
-  cupos: 1, paso: 30, anticipacion: 2, diasAdelante: 30, duracionBase: 30, duraciones: {},
+  cupos: 1, paso: 30, anticipacion: 2, diasAdelante: 30, duracionBase: 30, duraciones: {}, avisos: true,
 }
 
 export interface Intervalo { inicio: Date; fin: Date }
@@ -42,6 +44,8 @@ const hora = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${St
 export const instante = (fecha: string, h: string) => new Date(`${fecha}T${h}:00-05:00`)
 /** Día de Colombia de un instante: 'AAAA-MM-DD' */
 export const fechaCo = (d: Date | number) => new Date(new Date(d).getTime() - 5 * 3_600_000).toISOString().slice(0, 10)
+/** Hora de Colombia de un instante: 'HH:MM' */
+export const horaCo = (d: Date | number) => new Date(new Date(d).getTime() - 5 * 3_600_000).toISOString().slice(11, 16)
 export const fechaValida = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(instante(f, '00:00').getTime()) && fechaCo(instante(f, '00:00')) === f
 
 const cruzan = (a: Intervalo, b: Intervalo) => a.inicio < b.fin && b.inicio < a.fin

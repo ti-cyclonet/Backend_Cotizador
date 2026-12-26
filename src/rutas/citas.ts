@@ -25,6 +25,8 @@ const vista = (f: Fila) => {
   return {
     inicio: c.inicio, fin: c.fin, estado: c.estado, canceloCliente: c.canceloCliente, vence: c.vence,
     cliente: c.cliente.nombre, servicios: c.servicios,
+    // Sin mostrar la dirección: el enlace se puede compartir
+    avisaCorreo: !!c.cliente.correo,
     sePuedeMover: sePuedeMover(fila),
     sePuedeCancelar: (c.estado === 'pendiente' || c.estado === 'confirmada') && fila.inicio.getTime() > Date.now(),
     negocio: {

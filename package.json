@@ -12,6 +12,7 @@
     "probar:sesion": "tsx scripts/probar-sesion.ts",
     "probar:negocios": "tsx scripts/probar-negocios.ts",
     "probar:agenda": "tsx scripts/probar-agenda.ts",
+    "probar:avisos": "tsx scripts/probar-avisos.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",

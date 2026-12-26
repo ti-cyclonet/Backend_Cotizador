@@ -217,16 +217,23 @@ model Cita {
   fin            DateTime
   clienteNombre  String
   clienteCelular String?
+  /// Opcional: para confirmarle y recordarle la cita
+  clienteCorreo  String?
   servicios      String
   nota           String?
   estado         EstadoCita  @default(PENDIENTE)
   /// Mientras el negocio responde la hora queda apartada; pasado este momento se libera
   venceEn        DateTime?
   canceloCliente Boolean     @default(false)
+  /// Cuándo se avisó al negocio que está por vencerse; null = no se ha avisado
+  avisoVenceEn   DateTime?
+  /// Cuándo se le recordó al cliente (o ya no hace falta); null = pendiente
+  recordatorioEn DateTime?
   creadoEn       DateTime    @default(now())
   actualizadoEn  DateTime    @updatedAt
 
   @@index([negocioId, inicio])
+  @@index([estado, inicio])
   @@index([cotizacionId])
 }
 
