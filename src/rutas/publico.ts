@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { catalogo } from '../lib/catalogo'
 import { exigirBase } from '../lib/base'
 import { datos } from '../lib/negocios'
+import { agenda } from '../lib/agenda'
+import { fecha, hora, responderError } from './agenda'
 
 /**
  * Página pública de cada negocio (la que abre el QR). No pide cuenta: el
@@ -47,7 +49,25 @@ publico.get('/:slug', async (req, res, next) => {
       marcaKotiza: r.plan.marcaKotiza,
       // Pasado el límite del mes la cotización igual llega al WhatsApp, pero no se guarda
       recibe: r.recibe,
+      // El cliente puede pedir cita al terminar
+      agenda: r.agenda,
     })
+  } catch (e) { next(e) }
+})
+
+/** Horas libres para lo que eligió: ?servicios=COD-001:2,COD-002:1 */
+publico.get('/:slug/horarios', async (req, res, next) => {
+  try {
+    const r = await datos.porSlug(slug(req.params.slug))
+    if (!r) return res.status(404).json({ error: 'Este cotizador no existe o ya no está disponible' })
+    res.set('Cache-Control', 'no-store')
+    if (!r.agenda) return res.json({ duracion: 0, dias: [] })
+    const servicios = String(req.query.servicios ?? '').slice(0, 4000).split(',').slice(0, 60).filter(Boolean).map((s) => {
+      // Un paquete se llama "paquete:categoria": la cantidad va después de los últimos dos puntos
+      const i = s.lastIndexOf(':')
+      return { id: s.slice(0, i), cantidad: Math.min(99, Math.max(1, Number.parseInt(s.slice(i + 1), 10) || 1)) }
+    })
+    res.json(await agenda.horarios(r.negocio, servicios))
   } catch (e) { next(e) }
 })
 
@@ -65,7 +85,12 @@ const cotizacion = z.object({
   nota: z.string().trim().max(500).nullable().default(null),
   // El cliente aceptó el tratamiento de sus datos antes de enviar
   acepta: z.literal(true),
-})
+  // Si además pide cita (entonces el celular es obligatorio)
+  cita: z.object({
+    fecha, hora,
+    servicios: z.array(z.object({ id: z.string().min(1).max(80), cantidad: z.number().int().min(1).max(99) })).min(1).max(60),
+  }).nullable().default(null),
+}).refine((c) => !c.cita || (c.cliente.celular ?? '').replace(/\D/g, '').length >= 7, 'Para la cita necesitamos tu celular')
 
 /** Un mismo celular no debería mandar más de unas cuantas cotizaciones seguidas. */
 const freno = rateLimit({ windowMs: 10 * 60_000, limit: 12, standardHeaders: 'draft-7', legacyHeaders: false })
@@ -74,9 +99,14 @@ publico.post('/:slug/cotizaciones', freno, async (req, res, next) => {
   try {
     const r = await datos.porSlug(slug(req.params.slug))
     if (!r || !r.activo) return res.status(404).json({ error: 'Este cotizador no está disponible' })
-    const { acepta: _a, ...c } = cotizacion.parse(req.body)
+    const { acepta: _a, cita, ...c } = cotizacion.parse(req.body)
     if (!r.recibe) return res.json({ guardada: false, motivo: 'LIMITE_MES' })
+    if (cita) {
+      if (!r.agenda) return res.status(409).json({ error: 'Este negocio no está recibiendo citas por ahora. Envía tu solicitud sin cita.', code: 'SIN_AGENDA' })
+      const con = await datos.nuevaConCita(r.negocio, c, cita)
+      return res.status(201).json({ guardada: true, id: con.cotizacionId, cita: { clave: con.cita.clave, inicio: con.cita.inicio, fin: con.cita.fin } })
+    }
     const nueva = await datos.nuevaCotizacion(r.negocio.id, c)
     res.status(201).json({ guardada: true, id: nueva.id })
-  } catch (e) { next(e) }
+  } catch (e) { if (!responderError(e, res)) next(e) }
 })

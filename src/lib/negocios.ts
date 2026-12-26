@@ -5,6 +5,7 @@ import { contratoKotiza, type Cuenta as CuentaSesion } from './authoriza'
 import { estadoPlan, inicioDeMes, type EstadoPlan } from './planes'
 import { catalogo } from './catalogo'
 import { registrarPrecios } from './precios'
+import { agenda, configAgenda, estadoCita, type Cita, type EstadoCita, type Momento, type Servicio } from './agenda'
 
 /**
  * Datos de cada cuenta en Kotiza (PostgreSQL, KotizaDB): sus negocios (cada
@@ -59,6 +60,8 @@ export interface Cotizacion {
   rango: [number, number]
   nota: string | null
   estado: EstadoCotizacion
+  /** Su última cita, si pidió una */
+  cita: { id: string; inicio: string; estado: EstadoCita } | null
 }
 
 const A_DB: Record<EstadoCotizacion, EstadoDb> = { nueva: 'NUEVA', 'en-chat': 'EN_CHAT', cerrada: 'CERRADA', descartada: 'DESCARTADA' }
@@ -70,7 +73,8 @@ const MAX_LISTA = 500
 const REVISAR_PLAN_CADA = 24 * 3_600_000
 
 type NegocioDb = Prisma.NegocioGetPayload<object>
-type CotizacionDb = Prisma.CotizacionGetPayload<object>
+const CON_CITA = { citas: { orderBy: { creadoEn: 'desc' as const }, take: 1, select: { id: true, inicio: true, estado: true, venceEn: true } } }
+type CotizacionDb = Prisma.CotizacionGetPayload<object> & Partial<Prisma.CotizacionGetPayload<{ include: typeof CON_CITA }>>
 
 const aNegocio = (n: NegocioDb): Negocio => ({
   id: n.id, cuentaId: n.cuentaId, slug: n.slug, nombre: n.nombre, sector: n.sector, ciudad: n.ciudad,
@@ -83,6 +87,7 @@ const aCotizacion = (c: CotizacionDb): Cotizacion => ({
   cliente: { nombre: c.clienteNombre, celular: c.clienteCelular },
   items: c.items as Cotizacion['items'], ajustes: c.ajustes as Cotizacion['ajustes'],
   total: c.total, rango: [c.rangoMin, c.rangoMax], nota: c.nota, estado: DE_DB[c.estado],
+  cita: c.citas?.[0] ? { id: c.citas[0].id, inicio: c.citas[0].inicio.toISOString(), estado: estadoCita(c.citas[0]) } : null,
 })
 
 const base = (nombre: string) =>
@@ -92,6 +97,13 @@ const base = (nombre: string) =>
 const nuevoSlug = (nombre: string) => `${base(nombre)}-${randomBytes(3).toString('hex').slice(0, 4)}`
 
 const repetido = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
+
+export type NuevaCotizacion = Omit<Cotizacion, 'id' | 'negocioId' | 'creado' | 'estado' | 'cita'>
+
+const aFila = (negocioId: string, c: NuevaCotizacion): Prisma.CotizacionUncheckedCreateInput => ({
+  negocioId, clienteNombre: c.cliente.nombre, clienteCelular: c.cliente.celular,
+  items: c.items, ajustes: c.ajustes, total: c.total, rangoMin: c.rango[0], rangoMax: c.rango[1], nota: c.nota,
+})
 
 export class LimitePlan extends Error {
   constructor(public codigo: 'LIMITE_NEGOCIOS', mensaje: string) { super(mensaje) }
@@ -141,6 +153,12 @@ export const datos = {
       uso: { negocios, cotizacionesMes },
       contrato: { paquete, pagado: !!cuenta.planPagado, conexion },
     }
+  },
+
+  /** Plan que rige hoy con lo último que se sabe de la cuenta (sin preguntar a Authoriza). */
+  async planDe(cuentaId: string) {
+    const c = await prisma.cuenta.findUnique({ where: { id: cuentaId } })
+    return c ? estadoPlan(c).plan : null
   },
 
   async negocios(cuentaId: string): Promise<Negocio[]> {
@@ -218,29 +236,31 @@ export const datos = {
     // Si el plan bajó (fin de la prueba), siguen activos los más antiguos
     const activo = propios.findIndex((x) => x.id === negocio.id) < plan.negocios
     const usadas = await usoDelMes(cuenta.id)
-    return { negocio: aNegocio(negocio), plan, activo, recibe: activo && (plan.cotizacionesMes === null || usadas < plan.cotizacionesMes) }
+    const recibe = activo && (plan.cotizacionesMes === null || usadas < plan.cotizacionesMes)
+    // La cita se guarda con su cotización: sin cupo del mes no hay cita
+    return { negocio: aNegocio(negocio), plan, activo, recibe, agenda: recibe && plan.agenda && configAgenda(negocio.agenda).activa }
   },
 
   async cotizaciones(negocioId: string): Promise<Cotizacion[]> {
-    const lista = await prisma.cotizacion.findMany({ where: { negocioId }, orderBy: { creadoEn: 'desc' }, take: MAX_LISTA })
+    const lista = await prisma.cotizacion.findMany({ where: { negocioId }, orderBy: { creadoEn: 'desc' }, take: MAX_LISTA, include: CON_CITA })
     return lista.map(aCotizacion)
   },
 
-  async nuevaCotizacion(negocioId: string, c: Omit<Cotizacion, 'id' | 'negocioId' | 'creado' | 'estado'>): Promise<Cotizacion> {
-    const fila = await prisma.cotizacion.create({
-      data: {
-        negocioId, clienteNombre: c.cliente.nombre, clienteCelular: c.cliente.celular,
-        items: c.items, ajustes: c.ajustes, total: c.total, rangoMin: c.rango[0], rangoMax: c.rango[1], nota: c.nota,
-      },
-    })
-    return aCotizacion(fila)
+  async nuevaCotizacion(negocioId: string, c: NuevaCotizacion): Promise<Cotizacion> {
+    return aCotizacion(await prisma.cotizacion.create({ data: aFila(negocioId, c) }))
+  },
+
+  /** La cotización con la cita que pidió el cliente. */
+  async nuevaConCita(n: Negocio, c: NuevaCotizacion, m: Momento & { servicios: Servicio[] }): Promise<{ cotizacionId: string; cita: Cita }> {
+    const resumen = c.items.map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.nombre}` : i.nombre)).join(', ').slice(0, 500)
+    return agenda.pedir(n, m, { nombre: c.cliente.nombre, celular: c.cliente.celular!, resumen, nota: c.nota }, aFila(n.id, c))
   },
 
   async estadoCotizacion(negocioId: string, id: string, estado: EstadoCotizacion): Promise<Cotizacion | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null
     const r = await prisma.cotizacion.updateMany({ where: { id, negocioId }, data: { estado: A_DB[estado] } })
     if (!r.count) return null
-    const c = await prisma.cotizacion.findUnique({ where: { id } })
+    const c = await prisma.cotizacion.findUnique({ where: { id }, include: CON_CITA })
     return c ? aCotizacion(c) : null
   },
 }
