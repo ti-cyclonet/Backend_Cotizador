@@ -33,9 +33,9 @@ function revisar(nombre: string, ok: boolean, detalle?: unknown) {
 
 /* ---------- Authoriza de mentira ---------- */
 const PAQUETES = [
-  { packageId: 'pk-basico', name: 'KOTIZA BÁSICO', price: 19900, annualPrice: 199000 },
-  { packageId: 'pk-negocio', name: 'KOTIZA NEGOCIO', price: 39900, annualPrice: 399000 },
-  { packageId: 'pk-pro', name: 'KOTIZA PRO', price: 79900, annualPrice: 799000 },
+  { packageId: 'pk-basico', name: 'KOTIZA BÁSICO', price: 49900, annualPrice: 499000 },
+  { packageId: 'pk-negocio', name: 'KOTIZA NEGOCIO', price: 99900, annualPrice: 999000 },
+  { packageId: 'pk-pro', name: 'KOTIZA PRO', price: 199900, annualPrice: 1999000 },
 ]
 const VARS_PRO = [
   { variableName: 'kotizaCotizadores', maxValue: 10, targetApplication: 'Kotiza' },
@@ -63,7 +63,7 @@ function authorizaFalso() {
   })
   a.get('/api/invoices/tenant/:id/application/:app', (req, res) => {
     if (req.headers['x-internal-key'] !== INTERNA) return res.status(401).json({ message: 'sin clave' })
-    res.json([{ code: 'FAC-0001', status: 'Issued', total: 79900, value: 67143, issueDate: '2026-12-11', expirationDate: '2026-12-20', plan: { name: 'KOTIZA PRO' } }])
+    res.json([{ code: 'FAC-0001', status: 'Issued', total: 199900, value: 167983, issueDate: '2026-12-11', expirationDate: '2026-12-20', plan: { name: 'KOTIZA PRO' } }])
   })
   return a
 }
@@ -168,7 +168,7 @@ async function main() {
     stub.caido = false
 
     const facturas = await pedir('/cuenta/facturas')
-    revisar('las facturas vienen de Authoriza con su enlace a FactoNet', facturas.cuerpo.disponible && facturas.cuerpo.facturas[0]?.total === 79900
+    revisar('las facturas vienen de Authoriza con su enlace a FactoNet', facturas.cuerpo.disponible && facturas.cuerpo.facturas[0]?.total === 199900
       && facturas.cuerpo.facturas[0].estado === 'por_pagar' && facturas.cuerpo.facturas[0].url === 'https://facturas.prueba/invoices?pagar=FAC-0001', facturas.cuerpo)
 
     /* ----- precios que aprende Kotiza ----- */
