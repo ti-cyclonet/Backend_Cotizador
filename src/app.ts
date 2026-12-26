@@ -7,6 +7,8 @@ import { sectores } from './rutas/sectores'
 import { cuenta } from './rutas/cuenta'
 import { negocios } from './rutas/negocios'
 import { publico } from './rutas/publico'
+import { rutasAgenda } from './rutas/agenda'
+import { citas } from './rutas/citas'
 import { origenCatalogo } from './lib/catalogo'
 
 const origenes = (process.env.CORS_ORIGINS || 'http://localhost:9300').split(',').map((s) => s.trim())
@@ -14,6 +16,8 @@ const origenes = (process.env.CORS_ORIGINS || 'http://localhost:9300').split(','
 export const app = express()
 
 app.disable('x-powered-by')
+// Detrás de nginx: sin esto todos los clientes comparten una sola IP y los límites de envío
+app.set('trust proxy', 1)
 app.use(helmet())
 app.use(cors({ origin: origenes, credentials: true }))
 app.use(express.json({ limit: '2mb' }))
@@ -24,7 +28,9 @@ app.get('/api/estado', (_req, res) => res.json({
 }))
 app.use('/api/sectores', sectores)
 app.use('/api/cuenta', cuenta)
+app.use('/api/negocios/:id', (req, res, next) => (/^\/(agenda|bloqueos|citas)(\/|$)/.test(req.path) ? rutasAgenda(req, res, next) : next()))
 app.use('/api/negocios', negocios)
+app.use('/api/publico/citas', citas)
 app.use('/api/publico', publico)
 
 app.use((_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }))

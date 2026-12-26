@@ -22,25 +22,27 @@ export interface Plan {
   cotizacionesMes: number | null
   /** El cotizador del cliente muestra "Hecho con Kotiza" */
   marcaKotiza: boolean
+  /** Sus clientes le piden cita y la maneja en su agenda */
+  agenda: boolean
   destacado?: boolean
   incluye: string[]
 }
 
 export const PLANES: Plan[] = [
   {
-    clave: 'gratis', nombre: 'Gratis', precioMes: 0, precioAnual: 0, negocios: 1, cotizacionesMes: 15, marcaKotiza: true,
+    clave: 'gratis', nombre: 'Gratis', precioMes: 0, precioAnual: 0, negocios: 1, cotizacionesMes: 15, marcaKotiza: true, agenda: false,
     incluye: ['1 cotizador', '15 cotizaciones al mes', 'Tu QR y tu enlace', 'Cotizaciones a tu WhatsApp'],
   },
   {
-    clave: 'basico', nombre: 'Básico', precioMes: 49_900, precioAnual: 499_000, negocios: 1, cotizacionesMes: 100, marcaKotiza: false,
+    clave: 'basico', nombre: 'Básico', precioMes: 49_900, precioAnual: 499_000, negocios: 1, cotizacionesMes: 100, marcaKotiza: false, agenda: false,
     incluye: ['1 cotizador', '100 cotizaciones al mes', 'Tu logo y tus colores, sin la marca Kotiza', 'Historial de cotizaciones'],
   },
   {
-    clave: 'negocio', nombre: 'Negocio', precioMes: 99_900, precioAnual: 999_000, negocios: 3, cotizacionesMes: 400, marcaKotiza: false, destacado: true,
-    incluye: ['3 cotizadores (sedes o negocios)', '400 cotizaciones al mes', 'Todo lo del Básico', 'Varios sectores en una cuenta'],
+    clave: 'negocio', nombre: 'Negocio', precioMes: 99_900, precioAnual: 999_000, negocios: 3, cotizacionesMes: 400, marcaKotiza: false, agenda: true, destacado: true,
+    incluye: ['3 cotizadores (sedes o negocios)', '400 cotizaciones al mes', 'Todo lo del Básico', 'Agenda: tus clientes piden cita', 'Varios sectores en una cuenta'],
   },
   {
-    clave: 'pro', nombre: 'Pro', precioMes: 199_900, precioAnual: 1_999_000, negocios: 10, cotizacionesMes: null, marcaKotiza: false,
+    clave: 'pro', nombre: 'Pro', precioMes: 199_900, precioAnual: 1_999_000, negocios: 10, cotizacionesMes: null, marcaKotiza: false, agenda: true,
     incluye: ['10 cotizadores', 'Cotizaciones sin límite', 'Todo lo del Negocio', 'Soporte prioritario'],
   },
 ]
