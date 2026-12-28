@@ -166,7 +166,6 @@ export const unidadesSalud: UCDato[] = [
 
 /** Sectores que vienen después: se muestran como "próximamente". */
 export const sectoresProximos = [
-  { slug: 'belleza', nombre: 'Belleza y estética', descripcion: 'Spas, peluquerías y tratamientos', icono: 'Sparkles', orden: 4 },
   { slug: 'legal', nombre: 'Servicios legales', descripcion: 'Abogados, notarías y asesorías', icono: 'Scale', orden: 5 },
   { slug: 'construccion', nombre: 'Construcción', descripcion: 'Obras, reformas y acabados', icono: 'HardHat', orden: 6 },
   { slug: 'tecnologia', nombre: 'Tecnología', descripcion: 'Software, páginas web y desarrollo', icono: 'Code2', orden: 7 },
