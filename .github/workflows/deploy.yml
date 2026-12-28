@@ -34,8 +34,20 @@ jobs:
             fi
 
             echo "✅ Verifying..."
-            sleep 5
-            curl -fsS http://127.0.0.1:4400/api/estado
+            # Al arrancar, el contenedor migra y carga el catálogo antes de abrir el puerto
+            lista=no
+            for intento in $(seq 1 30); do
+              if curl -fsS -m 5 http://127.0.0.1:4400/api/estado 2>/dev/null; then
+                lista=si
+                break
+              fi
+              sleep 2
+            done
+            if [ "$lista" != "si" ]; then
+              echo "❌ La API no respondió a tiempo"
+              docker logs cyclonet-kotiza-api --tail 50
+              exit 1
+            fi
             docker logs cyclonet-kotiza-api --tail 10
 
             echo "🧹 Limpiando imágenes y cache de Docker sin usar..."
