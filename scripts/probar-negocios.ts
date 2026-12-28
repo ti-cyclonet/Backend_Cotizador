@@ -208,6 +208,7 @@ async function main() {
 
     const sectores = await pedir('/sectores', {}, null)
     revisar('el sector eventos está activo y salió de los próximos', sectores.cuerpo.filter((s: any) => s.slug === 'eventos' && s.activo && s.totalUnidades > 100).length === 1, sectores.cuerpo)
+    revisar('el sector belleza está activo y salió de los próximos', sectores.cuerpo.filter((s: any) => s.slug === 'belleza' && s.activo && s.totalUnidades > 100).length === 1, sectores.cuerpo)
     const mant = sectores.cuerpo.find((s: any) => s.slug === 'mantenimiento')
     revisar('el sector mantenimiento está activo desde la base', mant?.activo === true && mant.totalUnidades > 50, mant)
     const air = (await unidades()).find((u) => u.codigo === 'MAN-AIR-001')

@@ -114,6 +114,14 @@ async function main() {
     const reunion = await pedir(`/publico/${fiesta.cuerpo.slug}/horarios?servicios=EVE-COM-002:150,EVE-PER-001:8`, 'GET', undefined, null)
     revisar('en eventos la cita es una reunión: no crece con 150 personas', reunion.status === 200 && reunion.cuerpo.duracion === 45, reunion.cuerpo?.duracion ?? reunion)
 
+    const salon = await pedir(`/negocios/${randomUUID()}`, 'PUT', {
+      nombre: 'Salón Agenda', sector: 'belleza', ciudad: 'Cali', especialidades: ['peluqueria', 'depilacion'], unidades: { 'BEL-CAB-001': 55000, 'BEL-COL-001': 90000, 'BEL-DEP-010': 80000 },
+      marca: { logo: null, principal: '#7C3AED', acento: '#08B4D6' }, whatsapp: '3001234567',
+    })
+    await pedir(`/negocios/${salon.cuerpo.id}/agenda`, 'PUT', { ...config, duraciones: {}, duracionBase: 30 })
+    const turno = await pedir(`/publico/${salon.cuerpo.slug}/horarios?servicios=BEL-CAB-001:1,BEL-COL-001:1,BEL-DEP-010:6`, 'GET', undefined, null)
+    revisar('en belleza se suman los servicios y las sesiones van de a una', turno.status === 200 && turno.cuerpo.duracion === 60 + 90 + 20, turno.cuerpo?.duracion ?? turno)
+
     const libres = () => pedir(`/publico/${slug}/horarios?servicios=MAN-AIR-001:1`, 'GET', undefined, null)
     const h = await libres()
     const dia = h.cuerpo.dias[3].fecha as string
