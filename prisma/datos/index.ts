@@ -6,6 +6,7 @@ import type { UCDato } from './salud'
 import { sectorSalud, especialidadesSalud, categoriasSalud, unidadesSalud, sectoresProximos, FUENTES } from './salud'
 import { sectorMantenimiento, especialidadesMantenimiento, categoriasMantenimiento, unidadesMantenimiento, FUENTES_MANTENIMIENTO } from './mantenimiento'
 import { sectorEventos, especialidadesEventos, categoriasEventos, unidadesEventos, FUENTES_EVENTOS } from './eventos'
+import { sectorBelleza, especialidadesBelleza, categoriasBelleza, unidadesBelleza, FUENTES_BELLEZA } from './belleza'
 
 export interface DatosSector {
   sector: { slug: string; nombre: string; descripcion: string; icono: string; orden: number; referencia: Record<string, unknown> }
@@ -20,6 +21,7 @@ export const SECTORES: DatosSector[] = [
   { sector: sectorSalud, especialidades: especialidadesSalud, categorias: categoriasSalud, unidades: unidadesSalud, fuentes: FUENTES },
   { sector: sectorMantenimiento, especialidades: especialidadesMantenimiento, categorias: categoriasMantenimiento, unidades: unidadesMantenimiento, fuentes: FUENTES_MANTENIMIENTO },
   { sector: sectorEventos, especialidades: especialidadesEventos, categorias: categoriasEventos, unidades: unidadesEventos, fuentes: FUENTES_EVENTOS },
+  { sector: sectorBelleza, especialidades: especialidadesBelleza, categorias: categoriasBelleza, unidades: unidadesBelleza, fuentes: FUENTES_BELLEZA },
 ]
 
 export { sectoresProximos }
