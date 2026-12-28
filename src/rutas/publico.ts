@@ -15,6 +15,9 @@ export const publico = Router()
 
 publico.use(exigirBase)
 
+/** En eventos se cotiza por persona o por silla. El mismo tope de la app (MAXIMO_CANTIDAD). */
+const MAX_CANTIDAD = 5000
+
 const slug = (s: unknown) => String(s).slice(0, 60)
 
 publico.get('/:slug', async (req, res, next) => {
@@ -65,13 +68,13 @@ publico.get('/:slug/horarios', async (req, res, next) => {
     const servicios = String(req.query.servicios ?? '').slice(0, 4000).split(',').slice(0, 60).filter(Boolean).map((s) => {
       // Un paquete se llama "paquete:categoria": la cantidad va después de los últimos dos puntos
       const i = s.lastIndexOf(':')
-      return { id: s.slice(0, i), cantidad: Math.min(99, Math.max(1, Number.parseInt(s.slice(i + 1), 10) || 1)) }
+      return { id: s.slice(0, i), cantidad: Math.min(MAX_CANTIDAD, Math.max(1, Number.parseInt(s.slice(i + 1), 10) || 1)) }
     })
     res.json(await agenda.horarios(r.negocio, servicios))
   } catch (e) { next(e) }
 })
 
-const linea = z.object({ nombre: z.string().trim().min(1).max(120), cantidad: z.number().int().min(1).max(99), precio: z.number().finite().min(0).max(500_000_000) })
+const linea = z.object({ nombre: z.string().trim().min(1).max(120), cantidad: z.number().int().min(1).max(MAX_CANTIDAD), precio: z.number().finite().min(0).max(500_000_000) })
 
 const cotizacion = z.object({
   cliente: z.object({
@@ -88,7 +91,7 @@ const cotizacion = z.object({
   // Si además pide cita (entonces el celular es obligatorio)
   cita: z.object({
     fecha, hora,
-    servicios: z.array(z.object({ id: z.string().min(1).max(80), cantidad: z.number().int().min(1).max(99) })).min(1).max(60),
+    servicios: z.array(z.object({ id: z.string().min(1).max(80), cantidad: z.number().int().min(1).max(MAX_CANTIDAD) })).min(1).max(60),
     // Opcional: para confirmarle y recordarle
     correo,
   }).nullable().default(null),

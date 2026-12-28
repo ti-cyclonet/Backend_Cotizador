@@ -166,11 +166,10 @@ export const unidadesSalud: UCDato[] = [
 
 /** Sectores que vienen después: se muestran como "próximamente". */
 export const sectoresProximos = [
-  { slug: 'belleza', nombre: 'Belleza y estética', descripcion: 'Spas, peluquerías y tratamientos', icono: 'Sparkles', orden: 3 },
-  { slug: 'legal', nombre: 'Servicios legales', descripcion: 'Abogados, notarías y asesorías', icono: 'Scale', orden: 4 },
-  { slug: 'construccion', nombre: 'Construcción', descripcion: 'Obras, reformas y acabados', icono: 'HardHat', orden: 5 },
-  { slug: 'tecnologia', nombre: 'Tecnología', descripcion: 'Software, páginas web y desarrollo', icono: 'Code2', orden: 6 },
-  { slug: 'eventos', nombre: 'Eventos', descripcion: 'Bodas, fiestas y empresariales', icono: 'PartyPopper', orden: 7 },
+  { slug: 'belleza', nombre: 'Belleza y estética', descripcion: 'Spas, peluquerías y tratamientos', icono: 'Sparkles', orden: 4 },
+  { slug: 'legal', nombre: 'Servicios legales', descripcion: 'Abogados, notarías y asesorías', icono: 'Scale', orden: 5 },
+  { slug: 'construccion', nombre: 'Construcción', descripcion: 'Obras, reformas y acabados', icono: 'HardHat', orden: 6 },
+  { slug: 'tecnologia', nombre: 'Tecnología', descripcion: 'Software, páginas web y desarrollo', icono: 'Code2', orden: 7 },
 ]
 
 export const FUENTES = { FUENTE_MERCADO, FUENTE_RECARGO }

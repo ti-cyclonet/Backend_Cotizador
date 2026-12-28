@@ -198,7 +198,16 @@ async function main() {
     const sigue = (await unidades(CIUDAD)).find((u) => u.codigo === 'MAN-AIR-002')
     revisar('lo aprendido se queda aunque el negocio se borre', sigue?.comunidad?.negocios === 3, sigue?.comunidad)
 
+    /* ----- eventos: cantidades por persona ----- */
+    const fiesta = await pedir(`/negocios/${randomUUID()}`, { method: 'PUT', body: JSON.stringify(negocio('Fiestas', { sector: 'eventos', especialidades: ['banquetes'], unidades: { 'EVE-COM-002': 70000 } })) }, firmar('prueba-f'))
+    const pedirFiesta = (cantidad: number) => pedir(`/publico/${fiesta.cuerpo.slug}/cotizaciones`, { method: 'POST', body: JSON.stringify({
+      ...cot, items: [{ nombre: 'Bufé', cantidad, precio: 70000 * cantidad }], total: 70000 * cantidad, rango: [70000 * cantidad, 70000 * cantidad], nota: 'Personas: 150',
+    }) }, null)
+    revisar('en eventos se cotiza para 150 personas', fiesta.status === 200 && (await pedirFiesta(150)).status === 201, fiesta)
+    revisar('una cantidad absurda no pasa', (await pedirFiesta(5001)).status === 400)
+
     const sectores = await pedir('/sectores', {}, null)
+    revisar('el sector eventos está activo y salió de los próximos', sectores.cuerpo.filter((s: any) => s.slug === 'eventos' && s.activo && s.totalUnidades > 100).length === 1, sectores.cuerpo)
     const mant = sectores.cuerpo.find((s: any) => s.slug === 'mantenimiento')
     revisar('el sector mantenimiento está activo desde la base', mant?.activo === true && mant.totalUnidades > 50, mant)
     const air = (await unidades()).find((u) => u.codigo === 'MAN-AIR-001')
