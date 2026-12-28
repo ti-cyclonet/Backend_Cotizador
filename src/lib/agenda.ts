@@ -4,6 +4,7 @@ import { prisma } from './prisma'
 import { catalogo } from './catalogo'
 import type { Negocio } from './negocios'
 import { avisos, recordatorioAl } from './avisos'
+import { magenta } from './magenta'
 import { AGENDA_INICIAL, duracionCita, hayCupo, horasLibres, instante, type ConfigAgenda } from './horarios'
 
 /**
@@ -26,12 +27,16 @@ export interface Cita {
   inicio: string
   fin: string
   cliente: { nombre: string; celular: string | null; correo: string | null }
+  /** Dónde se hace el trabajo, si el negocio va hasta allá */
+  direccion: string | null
   servicios: string
   nota: string | null
   estado: EstadoCita
   /** Hasta cuándo se aparta la hora mientras el negocio responde */
   vence: string | null
   canceloCliente: boolean
+  /** Su orden de trabajo en Magenta, si el negocio está conectado */
+  magenta: { orden: string | null; pendiente: boolean }
   creado: string
 }
 
@@ -47,8 +52,9 @@ export const estadoCita = (c: Pick<CitaDb, 'estado' | 'venceEn'>, ahora = Date.n
 
 export const aCita = (c: CitaDb): Cita => ({
   id: c.id, clave: c.clave, cotizacionId: c.cotizacionId, inicio: c.inicio.toISOString(), fin: c.fin.toISOString(),
-  cliente: { nombre: c.clienteNombre, celular: c.clienteCelular, correo: c.clienteCorreo }, servicios: c.servicios, nota: c.nota,
-  estado: estadoCita(c), vence: c.venceEn?.toISOString() ?? null, canceloCliente: c.canceloCliente, creado: c.creadoEn.toISOString(),
+  cliente: { nombre: c.clienteNombre, celular: c.clienteCelular, correo: c.clienteCorreo }, direccion: c.direccion, servicios: c.servicios, nota: c.nota,
+  estado: estadoCita(c), vence: c.venceEn?.toISOString() ?? null, canceloCliente: c.canceloCliente,
+  magenta: { orden: c.magentaOrden, pendiente: c.magentaPendiente }, creado: c.creadoEn.toISOString(),
 })
 
 export class ErrorAgenda extends Error {
@@ -125,7 +131,7 @@ export const agenda = {
   },
 
   /** Guarda la cotización y su cita juntas: si la hora se ocupó, no se guarda ninguna. */
-  async pedir(n: Negocio, m: Momento & { servicios: Servicio[] }, d: { nombre: string; celular: string; correo: string | null; resumen: string; nota: string | null }, cotizacion: Prisma.CotizacionUncheckedCreateInput) {
+  async pedir(n: Negocio, m: Momento & { servicios: Servicio[] }, d: { nombre: string; celular: string; correo: string | null; direccion: string | null; resumen: string; nota: string | null }, cotizacion: Prisma.CotizacionUncheckedCreateInput) {
     const config = await agenda.config(n.id)
     const duracion = await duracionPara(n, config, m.servicios)
     const r = await enTurno(n.id, async (tx) => {
@@ -138,7 +144,7 @@ export const agenda = {
       const cita = await tx.cita.create({
         data: {
           negocioId: n.id, cotizacionId: c.id, clave: nuevaClave(), inicio, fin: new Date(inicio.getTime() + duracion * 60_000),
-          clienteNombre: d.nombre, clienteCelular: d.celular, clienteCorreo: d.correo, servicios: d.resumen, nota: d.nota, venceEn: plazo(inicio),
+          clienteNombre: d.nombre, clienteCelular: d.celular, clienteCorreo: d.correo, direccion: d.direccion, servicios: d.resumen, nota: d.nota, venceEn: plazo(inicio),
         },
       })
       return { cotizacionId: c.id, cita: aCita(cita) }
@@ -157,7 +163,7 @@ export const agenda = {
   },
 
   /** La crea el negocio: queda confirmada. Fuera de horario se permite; encima de otra cita, solo si insiste. */
-  async crear(negocioId: string, d: Momento & { minutos: number; cliente: { nombre: string; celular: string | null; correo: string | null }; servicios: string; nota: string | null; cotizacionId: string | null; forzar: boolean }) {
+  async crear(negocioId: string, d: Momento & { minutos: number; cliente: { nombre: string; celular: string | null; correo: string | null }; direccion: string | null; servicios: string; nota: string | null; cotizacionId: string | null; forzar: boolean }) {
     const config = await agenda.config(negocioId)
     const r = await enTurno(negocioId, async (tx) => {
       const inicio = instante(d.fecha, d.hora)
@@ -168,12 +174,13 @@ export const agenda = {
       const c = await tx.cita.create({
         data: {
           negocioId, cotizacionId: cot?.id ?? null, clave: nuevaClave(), inicio, fin, clienteNombre: d.cliente.nombre,
-          clienteCelular: d.cliente.celular, clienteCorreo: d.cliente.correo, servicios: d.servicios, nota: d.nota, estado: 'CONFIRMADA',
-          recordatorioEn: recordatorioAl(inicio),
+          clienteCelular: d.cliente.celular, clienteCorreo: d.cliente.correo, direccion: d.direccion, servicios: d.servicios, nota: d.nota, estado: 'CONFIRMADA',
+          recordatorioEn: recordatorioAl(inicio), magentaPendiente: await magenta.conectado(tx, negocioId),
         },
       })
       return aCita(c)
     })
+    if (r.magenta.pendiente) magenta.cita(r.id)
     if (inicio(r) > Date.now()) avisos.cliente(r.id, 'confirmada')
     return r
   },
@@ -195,6 +202,8 @@ export const agenda = {
         if (!forzar) await revisarChoque(tx, negocioId, config, { inicio, fin }, c.id)
         data = { estado: 'CONFIRMADA', venceEn: null, inicio, fin, recordatorioEn: recordatorioAl(inicio) }
       }
+      // Atender o no asistir se registra allá, al cerrar la orden
+      if (data.estado === 'CONFIRMADA' || data.estado === 'CANCELADA') data.magentaPendiente = await magenta.conectado(tx, negocioId)
       const r = await tx.cita.update({ where: { id }, data })
       // Al confirmar, la cotización deja de estar "nueva": ya la atendió
       if (r.estado === 'CONFIRMADA' && r.cotizacionId) {
@@ -203,6 +212,7 @@ export const agenda = {
       return aCita(r)
     })
     if (r && previo) avisarCambio(previo, r)
+    if (r?.magenta.pendiente) magenta.cita(r.id)
     return r
   },
 
@@ -220,10 +230,11 @@ export const agenda = {
   async cancelarCliente(c: CitaDb) {
     const r = await prisma.cita.updateMany({
       where: { id: c.id, estado: { in: ['PENDIENTE', 'CONFIRMADA'] }, inicio: { gt: new Date() } },
-      data: { estado: 'CANCELADA', venceEn: null, canceloCliente: true },
+      data: { estado: 'CANCELADA', venceEn: null, canceloCliente: true, magentaPendiente: await magenta.conectado(prisma, c.negocioId) },
     })
     if (!r.count) throw new ErrorAgenda('NO_SE_PUEDE', 'Esta cita ya no se puede cancelar.')
     avisos.negocio(c.id, 'cancelada')
+    magenta.cita(c.id)
   },
 
   /** El cliente pide otra hora: el negocio la vuelve a confirmar. */
@@ -237,10 +248,11 @@ export const agenda = {
       const inicio = instante(m.fecha, m.hora)
       await tx.cita.update({
         where: { id: c.id },
-        data: { inicio, fin: new Date(inicio.getTime() + minutosDe(c) * 60_000), estado: 'PENDIENTE', venceEn: plazo(inicio), avisoVenceEn: null, recordatorioEn: null },
+        data: { inicio, fin: new Date(inicio.getTime() + minutosDe(c) * 60_000), estado: 'PENDIENTE', venceEn: plazo(inicio), avisoVenceEn: null, recordatorioEn: null, magentaPendiente: await magenta.conectado(tx, c.negocioId) },
       })
     })
     avisos.negocio(cita.id, 'cambiada')
+    magenta.cita(cita.id)
   },
 }
 

@@ -16,84 +16,84 @@ datasource db {
 }
 
 model Sector {
-  id           String               @id @default(cuid())
-  slug         String               @unique
-  nombre       String
-  descripcion  String
-  icono        String
-  activo       Boolean              @default(true)
-  orden        Int                  @default(0)
+  id             String               @id @default(cuid())
+  slug           String               @unique
+  nombre         String
+  descripcion    String
+  icono          String
+  activo         Boolean              @default(true)
+  orden          Int                  @default(0)
   // Referencia de precios del sector (en salud: UVB del manual tarifario SOAT)
-  referencia   Json?
+  referencia     Json?
   especialidades Especialidad[]
-  categorias   CategoriaUnidad[]
-  unidades     UnidadConstructiva[]
-  creadoEn     DateTime             @default(now())
-  actualizadoEn DateTime            @updatedAt
+  categorias     CategoriaUnidad[]
+  unidades       UnidadConstructiva[]
+  creadoEn       DateTime             @default(now())
+  actualizadoEn  DateTime             @updatedAt
 }
 
 model Especialidad {
-  id          String   @id @default(cuid())
-  sectorId    String
-  sector      Sector   @relation(fields: [sectorId], references: [id], onDelete: Cascade)
-  slug        String
-  nombre      String
-  descripcion String
-  icono       String
-  orden       Int      @default(0)
+  id            String               @id @default(cuid())
+  sectorId      String
+  sector        Sector               @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  slug          String
+  nombre        String
+  descripcion   String
+  icono         String
+  orden         Int                  @default(0)
   /// Tipo de equipo en Magenta (mantenimiento): puente para las órdenes de trabajo
   equipoMagenta String?
-  unidades    UnidadEspecialidad[]
+  unidades      UnidadEspecialidad[]
 
   @@unique([sectorId, slug])
 }
 
 model CategoriaUnidad {
-  id          String   @id @default(cuid())
+  id          String               @id @default(cuid())
   sectorId    String
-  sector      Sector   @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  sector      Sector               @relation(fields: [sectorId], references: [id], onDelete: Cascade)
   slug        String
   nombre      String
   descripcion String
   icono       String
-  orden       Int      @default(0)
+  orden       Int                  @default(0)
   unidades    UnidadConstructiva[]
 
   @@unique([sectorId, slug])
 }
 
 enum TipoUnidad {
-  SERVICIO    // se vende tal cual: una consulta, un examen
-  COMPONENTE  // parte de un servicio mayor: honorarios, derechos de sala, insumos
-  RECARGO     // ajusta el total: domicilio, horario nocturno, prioridad
+  SERVICIO // se vende tal cual: una consulta, un examen
+  COMPONENTE // parte de un servicio mayor: honorarios, derechos de sala, insumos
+  RECARGO // ajusta el total: domicilio, horario nocturno, prioridad
 }
 
 enum ModoPrecio {
-  FIJO        // pesos
-  PORCENTAJE  // sobre el subtotal
+  FIJO // pesos
+  PORCENTAJE // sobre el subtotal
 }
 
 model UnidadConstructiva {
-  id            String          @id @default(cuid())
-  sectorId      String
-  sector        Sector          @relation(fields: [sectorId], references: [id], onDelete: Cascade)
-  categoriaId   String
-  categoria     CategoriaUnidad @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
-  codigo        String          // código interno estable, p. ej. SAL-CON-001
-  cups          String?         // código CUPS cuando aplica (salud)
-  nombre        String
-  resumen       String          // una línea, lo que ve el cliente
-  unidad        String          // "por consulta", "por examen", "por sesión"
-  tipo          TipoUnidad      @default(SERVICIO)
-  modo          ModoPrecio      @default(FIJO)
-  precioMin     Int             // en pesos (o puntos porcentuales si modo = PORCENTAJE)
-  precioMax     Int
+  id             String               @id @default(cuid())
+  sectorId       String
+  sector         Sector               @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  categoriaId    String
+  categoria      CategoriaUnidad      @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+  codigo         String // código interno estable, p. ej. SAL-CON-001
+  cups           String? // código CUPS cuando aplica (salud)
+  nombre         String
+  resumen        String // una línea, lo que ve el cliente
+  unidad         String // "por consulta", "por examen", "por sesión"
+  tipo           TipoUnidad           @default(SERVICIO)
+  modo           ModoPrecio           @default(FIJO)
+  precioMin      Int // en pesos (o puntos porcentuales si modo = PORCENTAJE)
+  precioMax      Int
   precioSugerido Int
-  fuente        String          // de dónde sale la referencia
-  duracionMin   Int?            // minutos aproximados
-  costo         String?         // tipo de costo en Magenta: LABOR, PARTS, TRANSPORT u OTHER (mantenimiento)
-  orden         Int             @default(0)
-  activo        Boolean         @default(true)
+  fuente         String // de dónde sale la referencia
+  duracionMin    Int? // minutos aproximados
+  costo          String? // tipo de costo en Magenta: LABOR, PARTS, TRANSPORT u OTHER (mantenimiento)
+  orden          Int                  @default(0)
+  activo         Boolean              @default(true)
   especialidades UnidadEspecialidad[]
 
   @@unique([sectorId, codigo])
@@ -140,11 +140,11 @@ model Cuenta {
 /// Un cotizador: su catálogo con precios, su marca, su enlace (QR) y sus cotizaciones
 model Negocio {
   /// Lo genera la app (uuid) para crear el negocio sin esperar a la red
-  id             String       @id @db.Uuid
+  id             String          @id @db.Uuid
   cuentaId       String
-  cuenta         Cuenta       @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+  cuenta         Cuenta          @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
   /// Enlace público fijo: no cambia aunque cambie el nombre (el QR impreso sigue sirviendo)
-  slug           String       @unique
+  slug           String          @unique
   nombre         String
   sector         String
   ciudad         String?
@@ -158,8 +158,10 @@ model Negocio {
   presentacion   Json?
   /// Horarios de atención y reglas para pedir cita (ConfigAgenda en src/lib/horarios.ts); null = nunca la configuró
   agenda         Json?
-  creadoEn       DateTime     @default(now())
-  actualizadoEn  DateTime     @updatedAt
+  /// Las citas confirmadas se vuelven órdenes de trabajo en Magenta (solo servicios técnicos)
+  magenta        Boolean         @default(false)
+  creadoEn       DateTime        @default(now())
+  actualizadoEn  DateTime        @updatedAt
   cotizaciones   Cotizacion[]
   citas          Cita[]
   bloqueos       BloqueoAgenda[]
@@ -206,35 +208,42 @@ enum EstadoCita {
 
 /// La pide el cliente al terminar su cotización (o la crea el negocio) y el negocio la confirma
 model Cita {
-  id             String      @id @default(uuid()) @db.Uuid
-  negocioId      String      @db.Uuid
-  negocio        Negocio     @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  cotizacionId   String?     @db.Uuid
-  cotizacion     Cotizacion? @relation(fields: [cotizacionId], references: [id], onDelete: SetNull)
+  id               String      @id @default(uuid()) @db.Uuid
+  negocioId        String      @db.Uuid
+  negocio          Negocio     @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  cotizacionId     String?     @db.Uuid
+  cotizacion       Cotizacion? @relation(fields: [cotizacionId], references: [id], onDelete: SetNull)
   /// Clave larga y al azar del enlace con el que el cliente ve, mueve o cancela su cita
-  clave          String      @unique
-  inicio         DateTime
-  fin            DateTime
-  clienteNombre  String
-  clienteCelular String?
+  clave            String      @unique
+  inicio           DateTime
+  fin              DateTime
+  clienteNombre    String
+  clienteCelular   String?
   /// Opcional: para confirmarle y recordarle la cita
-  clienteCorreo  String?
-  servicios      String
-  nota           String?
-  estado         EstadoCita  @default(PENDIENTE)
+  clienteCorreo    String?
+  /// Dónde se hace el trabajo, si el negocio va hasta allá
+  direccion        String?
+  servicios        String
+  nota             String?
+  estado           EstadoCita  @default(PENDIENTE)
   /// Mientras el negocio responde la hora queda apartada; pasado este momento se libera
-  venceEn        DateTime?
-  canceloCliente Boolean     @default(false)
+  venceEn          DateTime?
+  canceloCliente   Boolean     @default(false)
   /// Cuándo se avisó al negocio que está por vencerse; null = no se ha avisado
-  avisoVenceEn   DateTime?
+  avisoVenceEn     DateTime?
   /// Cuándo se le recordó al cliente (o ya no hace falta); null = pendiente
-  recordatorioEn DateTime?
-  creadoEn       DateTime    @default(now())
-  actualizadoEn  DateTime    @updatedAt
+  recordatorioEn   DateTime?
+  /// Código de su orden de trabajo en Magenta (MGT-001-00001)
+  magentaOrden     String?
+  /// Falta contarle a Magenta cómo quedó la cita
+  magentaPendiente Boolean     @default(false)
+  creadoEn         DateTime    @default(now())
+  actualizadoEn    DateTime    @updatedAt
 
   @@index([negocioId, inicio])
   @@index([estado, inicio])
   @@index([cotizacionId])
+  @@index([magentaPendiente, inicio])
 }
 
 /// Ratos en que el negocio no atiende (un festivo, unas vacaciones)

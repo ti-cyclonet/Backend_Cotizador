@@ -15,6 +15,8 @@ Authoriza trae en sus seeds la app **Kotiza**, el rol `userKotiza`, el contrato 
 
 Los correos de la agenda (citas pedidas, confirmadas, cambiadas, canceladas, por vencer y recordatorios) los envía Authoriza con la plantilla `KOTIZA_CITA`, que también se crea al arrancar. Kotiza la llama con `INTERNAL_API_KEY`: no necesita variables nuevas. `APP_URL` solo hace falta si la app no está en `https://kotiza.cyclonet.com.co`. La API revisa cada 5 minutos los avisos por vencer y los recordatorios.
 
+La conexión con Magenta usa la red interna (`http://cyclonet-magenta-api:4300`) y la misma `INTERNAL_API_KEY`: tampoco necesita variables nuevas (`MAGENTA_API_URL` la cambia). Despliegue Magenta **antes** que Kotiza.
+
 Los precios se cambian en Authoriza (panel de paquetes); el seed no los pisa. Si cambian los topes, cámbielos también en `src/lib/planes.ts`.
 
 ## 2. Base de datos (KotizaDB)

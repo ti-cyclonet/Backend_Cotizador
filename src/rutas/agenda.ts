@@ -2,8 +2,10 @@ import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { exigirCuenta } from '../lib/authoriza'
 import { exigirBase } from '../lib/base'
+import { prisma } from '../lib/prisma'
 import { agenda, ErrorAgenda } from '../lib/agenda'
 import { datos } from '../lib/negocios'
+import { magenta, SECTOR_MAGENTA } from '../lib/magenta'
 import { fechaValida, instante } from '../lib/horarios'
 
 /**
@@ -47,6 +49,7 @@ rutasAgenda.use(async (req, res, next) => {
     const n = id.success ? await datos.negocio(req.cuenta!.id, id.data) : null
     if (!n) return void res.status(404).json({ error: 'Negocio no encontrado' })
     res.locals.negocioId = n.id
+    res.locals.sector = n.sector
     next()
   } catch (e) { next(e) }
 })
@@ -98,10 +101,13 @@ rutasAgenda.get('/citas', async (req, res, next) => {
 export const celular = z.string().trim().max(20).nullable().default(null).transform((v) => (v ? v.replace(/[^\d+]/g, '') || null : null))
 /** Opcional; vacío = sin correo */
 export const correo = z.preprocess((v) => (typeof v === 'string' && !v.trim() ? null : v), z.string().trim().toLowerCase().max(120).email('Revisa el correo').nullable().default(null))
+/** Dónde se hace el trabajo; vacío = en el negocio */
+export const direccion = z.string().trim().max(200).nullable().default(null).transform((v) => v || null)
 const nueva = z.object({
   fecha, hora,
   minutos: z.number().int().min(5).max(720),
   cliente: z.object({ nombre: z.string().trim().min(2).max(80), celular, correo }),
+  direccion,
   servicios: z.string().trim().max(500).default(''),
   nota: z.string().trim().max(500).nullable().default(null),
   cotizacionId: uuid.nullable().default(null),
@@ -129,4 +135,29 @@ rutasAgenda.patch('/citas/:cid', async (req, res, next) => {
     if (!c) return void res.status(404).json({ error: 'Cita no encontrada' })
     res.json(c)
   } catch (e) { if (!responderError(e, res)) next(e) }
+})
+
+/** Conexión con Magenta. La cuenta es la misma en las dos apps: no se piden claves. */
+const estadoMagenta = async (cuentaId: string, id: string, sector: string) => {
+  if (sector !== SECTOR_MAGENTA) return { estado: 'no-aplica' as const, activa: false, nombre: null }
+  const [activa, c] = await Promise.all([magenta.conectado(prisma, id), magenta.cuenta(cuentaId)])
+  return { estado: !c ? 'sin-respuesta' as const : c.usa ? 'lista' as const : 'sin-cuenta' as const, activa, nombre: c?.nombre ?? null }
+}
+
+rutasAgenda.get('/magenta', async (req, res, next) => {
+  try { res.json(await estadoMagenta(req.cuenta!.id, res.locals.negocioId, res.locals.sector)) } catch (e) { next(e) }
+})
+
+rutasAgenda.put('/magenta', async (req, res, next) => {
+  try {
+    const { activa } = z.object({ activa: z.boolean() }).parse(req.body)
+    // Apagarla siempre se puede; para encenderla Magenta tiene que reconocer la cuenta
+    const e = await estadoMagenta(req.cuenta!.id, res.locals.negocioId, res.locals.sector)
+    if (activa && e.estado !== 'lista') {
+      const error = { 'no-aplica': 'Magenta es para negocios de mantenimiento y reparaciones.', 'sin-cuenta': 'Todavía no usas Magenta. Entra una vez con tu cuenta CycloNet y vuelve.', 'sin-respuesta': 'Magenta no responde en este momento. Intenta en unos minutos.' }[e.estado]
+      return void res.status(e.estado === 'sin-respuesta' ? 503 : 409).json({ error, code: 'MAGENTA' })
+    }
+    await magenta.conectar(res.locals.negocioId, activa)
+    res.json({ ...e, activa })
+  } catch (e) { next(e) }
 })

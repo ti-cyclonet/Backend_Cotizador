@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import { app } from './app'
 import { programarAvisos } from './lib/avisos'
+import { programarMagenta } from './lib/magenta'
 
 const PORT = Number(process.env.PORT) || 4400
 
@@ -17,4 +18,5 @@ if (process.env.NODE_ENV === 'production') {
 app.listen(PORT, () => {
   console.log(`Kotiza API en http://localhost:${PORT}/api`)
   programarAvisos()
+  programarMagenta()
 })

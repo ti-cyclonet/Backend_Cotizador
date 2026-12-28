@@ -33,6 +33,10 @@ npm run prisma:seed
 | GET | `/api/sectores/:slug` | Sector con especialidades, categorías y referencia de precios |
 | GET | `/api/sectores/:slug/unidades?especialidades=a,b&categoria=&q=` | Unidades constructivas; `sugerida` indica si vienen marcadas para esas especialidades |
 
+## Conexión con Magenta
+
+Un negocio de `mantenimiento` puede encender **Conectar con Magenta** en Agenda, Horarios (`GET|PUT /api/negocios/:id/magenta`), si su misma cuenta ya usa Magenta. Desde ahí cada cita confirmada crea una orden de trabajo, y moverla o cancelarla cambia esa orden (`src/lib/magenta.ts`). La cita guarda el código de la orden; lo que no se pudo enviar queda en `magentaPendiente` y se reintenta cada 5 minutos. Por ahora va en un solo sentido: lo que cambia en Magenta no vuelve a Kotiza. Prueba: `npm run probar:magenta`.
+
 ## Precios de referencia
 
 Rangos estimados del mercado particular en Colombia 2026 (marcados así en `fuente`). Falta cargar la tarifa oficial SOAT en UVB (Circular Externa 047 de 2025; UVB 2026 = $12.110, Resolución 3488 de 2025) y validar los CUPS que hoy están en `null`.

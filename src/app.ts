@@ -28,7 +28,7 @@ app.get('/api/estado', (_req, res) => res.json({
 }))
 app.use('/api/sectores', sectores)
 app.use('/api/cuenta', cuenta)
-app.use('/api/negocios/:id', (req, res, next) => (/^\/(agenda|bloqueos|citas)(\/|$)/.test(req.path) ? rutasAgenda(req, res, next) : next()))
+app.use('/api/negocios/:id', (req, res, next) => (/^\/(agenda|bloqueos|citas|magenta)(\/|$)/.test(req.path) ? rutasAgenda(req, res, next) : next()))
 app.use('/api/negocios', negocios)
 app.use('/api/publico/citas', citas)
 app.use('/api/publico', publico)
