@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Prisma, type EstadoCotizacion as EstadoDb, type Cuenta as CuentaDb } from '@prisma/client'
+import { SECTOR_MAGENTA } from './magenta'
 import { prisma } from './prisma'
 import { contratoKotiza, type Cuenta as CuentaSesion } from './authoriza'
 import { estadoPlan, inicioDeMes, type EstadoPlan } from './planes'
@@ -238,7 +239,9 @@ export const datos = {
     const usadas = await usoDelMes(cuenta.id)
     const recibe = activo && (plan.cotizacionesMes === null || usadas < plan.cotizacionesMes)
     // La cita se guarda con su cotización: sin cupo del mes no hay cita
-    return { negocio: aNegocio(negocio), plan, activo, recibe, agenda: recibe && plan.agenda && configAgenda(negocio.agenda).activa }
+    // Conectado con Magenta, el técnico va hasta donde el cliente: la cita lleva la dirección
+    const pideDireccion = negocio.magenta && negocio.sector === SECTOR_MAGENTA
+    return { negocio: aNegocio(negocio), plan, activo, recibe, pideDireccion, agenda: recibe && plan.agenda && configAgenda(negocio.agenda).activa }
   },
 
   async cotizaciones(negocioId: string): Promise<Cotizacion[]> {
@@ -251,9 +254,9 @@ export const datos = {
   },
 
   /** La cotización con la cita que pidió el cliente. */
-  async nuevaConCita(n: Negocio, c: NuevaCotizacion, m: Momento & { servicios: Servicio[]; correo: string | null }): Promise<{ cotizacionId: string; cita: Cita }> {
+  async nuevaConCita(n: Negocio, c: NuevaCotizacion, m: Momento & { servicios: Servicio[]; correo: string | null; direccion: string | null }): Promise<{ cotizacionId: string; cita: Cita }> {
     const resumen = c.items.map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.nombre}` : i.nombre)).join(', ').slice(0, 500)
-    return agenda.pedir(n, m, { nombre: c.cliente.nombre, celular: c.cliente.celular!, correo: m.correo, resumen, nota: c.nota }, aFila(n.id, c))
+    return agenda.pedir(n, m, { nombre: c.cliente.nombre, celular: c.cliente.celular!, correo: m.correo, direccion: m.direccion, resumen, nota: c.nota }, aFila(n.id, c))
   },
 
   async estadoCotizacion(negocioId: string, id: string, estado: EstadoCotizacion): Promise<Cotizacion | null> {

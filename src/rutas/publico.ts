@@ -5,7 +5,7 @@ import { catalogo } from '../lib/catalogo'
 import { exigirBase } from '../lib/base'
 import { datos } from '../lib/negocios'
 import { agenda } from '../lib/agenda'
-import { correo, fecha, hora, responderError } from './agenda'
+import { correo, direccion, fecha, hora, responderError } from './agenda'
 
 /**
  * Página pública de cada negocio (la que abre el QR). No pide cuenta: el
@@ -54,6 +54,7 @@ publico.get('/:slug', async (req, res, next) => {
       recibe: r.recibe,
       // El cliente puede pedir cita al terminar
       agenda: r.agenda,
+      pideDireccion: r.pideDireccion,
     })
   } catch (e) { next(e) }
 })
@@ -94,6 +95,7 @@ const cotizacion = z.object({
     servicios: z.array(z.object({ id: z.string().min(1).max(80), cantidad: z.number().int().min(1).max(MAX_CANTIDAD) })).min(1).max(60),
     // Opcional: para confirmarle y recordarle
     correo,
+    direccion,
   }).nullable().default(null),
 }).refine((c) => !c.cita || (c.cliente.celular ?? '').replace(/\D/g, '').length >= 7, 'Para la cita necesitamos tu celular')
 
