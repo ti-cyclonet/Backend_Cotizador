@@ -105,6 +105,15 @@ async function main() {
     await pedir(`/negocios/${id}`, 'PUT', { nombre: 'Taller Agenda', sector: 'mantenimiento', unidades: { 'MAN-AIR-001': 120000 }, marca: { principal: '#7C3AED', acento: '#08B4D6' } })
     revisar('guardar el catálogo no borra la agenda', (await pedir(`/publico/${slug}`, 'GET', undefined, null)).cuerpo.agenda === true)
 
+    const idFiesta = randomUUID()
+    const fiesta = await pedir(`/negocios/${idFiesta}`, 'PUT', {
+      nombre: 'Fiestas Agenda', sector: 'eventos', ciudad: 'Cali', especialidades: ['banquetes'], unidades: { 'EVE-COM-002': 70000, 'EVE-PER-001': 140000 },
+      marca: { logo: null, principal: '#7C3AED', acento: '#08B4D6' }, whatsapp: '3001234567',
+    })
+    await pedir(`/negocios/${idFiesta}/agenda`, 'PUT', { ...config, duraciones: {}, duracionBase: 45 })
+    const reunion = await pedir(`/publico/${fiesta.cuerpo.slug}/horarios?servicios=EVE-COM-002:150,EVE-PER-001:8`, 'GET', undefined, null)
+    revisar('en eventos la cita es una reunión: no crece con 150 personas', reunion.status === 200 && reunion.cuerpo.duracion === 45, reunion.cuerpo?.duracion ?? reunion)
+
     const libres = () => pedir(`/publico/${slug}/horarios?servicios=MAN-AIR-001:1`, 'GET', undefined, null)
     const h = await libres()
     const dia = h.cuerpo.dias[3].fecha as string
