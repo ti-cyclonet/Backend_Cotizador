@@ -35,7 +35,7 @@ npm run prisma:seed
 
 ## Conexión con Magenta
 
-Un negocio de `mantenimiento` puede encender **Conectar con Magenta** en Agenda, Horarios (`GET|PUT /api/negocios/:id/magenta`), si su misma cuenta ya usa Magenta. Desde ahí cada cita confirmada crea una orden de trabajo, y moverla o cancelarla cambia esa orden (`src/lib/magenta.ts`). La cita guarda el código de la orden; lo que no se pudo enviar queda en `magentaPendiente` y se reintenta cada 5 minutos. Por ahora va en un solo sentido: lo que cambia en Magenta no vuelve a Kotiza. Prueba: `npm run probar:magenta`.
+Un negocio de `mantenimiento` puede encender **Conectar con Magenta** en Agenda, Horarios (`GET|PUT /api/negocios/:id/magenta`), si su misma cuenta ya usa Magenta. Desde ahí cada cita confirmada crea una orden de trabajo, y moverla o cancelarla cambia esa orden (`src/lib/magenta.ts`). La cita guarda el código de la orden; lo que no se pudo enviar queda en `magentaPendiente` y se reintenta cada 5 minutos. De vuelta, mover, cancelar o terminar esa orden cambia la cita (`PUT /api/internal/magenta/citas/:id`, con `x-internal-key`), y las horas con órdenes abiertas en Magenta no se ofrecen: cada una ocupa un cupo. Si Magenta no responde, se usa lo último que dijo (hasta 6 horas) o se sigue sin ella. Prueba: `npm run probar:magenta`.
 
 ## Precios de referencia
 

@@ -61,7 +61,7 @@ rutasAgenda.get('/agenda', async (req, res, next) => {
   try {
     const id = res.locals.negocioId as string
     const [c, b, disponible] = await Promise.all([agenda.config(id), agenda.bloqueos(id), conAgenda(req.cuenta!.id)])
-    res.json({ disponible, config: c, bloqueos: b.map(FECHA) })
+    res.json({ disponible, config: c, bloqueos: b.map(FECHA), magenta: await magenta.conectado(prisma, id) })
   } catch (e) { next(e) }
 })
 
@@ -146,6 +146,15 @@ const estadoMagenta = async (cuentaId: string, id: string, sector: string) => {
 
 rutasAgenda.get('/magenta', async (req, res, next) => {
   try { res.json(await estadoMagenta(req.cuenta!.id, res.locals.negocioId, res.locals.sector)) } catch (e) { next(e) }
+})
+
+/** Para que el negocio vea por qué esas horas no se ofrecen. */
+rutasAgenda.get('/magenta/ocupadas', async (req, res, next) => {
+  try {
+    const r = rango.parse(req.query)
+    const lista = await magenta.ocupadas(res.locals.negocioId, instante(r.desde, '00:00'), new Date(instante(r.hasta, '00:00').getTime() + 86_400_000))
+    res.json(lista.map((o) => ({ inicio: o.inicio.toISOString(), fin: o.fin.toISOString(), orden: o.orden })))
+  } catch (e) { next(e) }
 })
 
 rutasAgenda.put('/magenta', async (req, res, next) => {

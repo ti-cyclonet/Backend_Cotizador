@@ -31,13 +31,14 @@ async function main() {
   const a = express()
   a.get('/api/contracts/tenant/:id/limits', (req, res) => res.json({ contractId: `c-${req.params.id}`, packageName: 'KOTIZA BASE', isBillable: false, limits: [] }))
   /** Magenta simulado: guarda lo que recibe y se puede "caer" */
-  const m = { usa: false, caido: false, rechaza: '', recibido: [] as any[], ordenes: new Map<string, string>() }
+  const m = { usa: false, caido: false, rechaza: '', recibido: [] as any[], ordenes: new Map<string, string>(), ocupadas: [] as { start: string; end: string; workOrderCode: string; appointmentId: string | null }[] }
   a.use('/api/internal/kotiza', express.json(), (req, res, next) => {
     if (m.caido) return void res.status(503).end()
     if (req.headers['x-internal-key'] !== process.env.INTERNAL_API_KEY) return void res.status(401).end()
     next()
   })
   a.get('/api/internal/kotiza/accounts/:id', (_req, res) => res.json({ usesMagenta: m.usa, name: m.usa ? 'Clima Norte' : null }))
+  a.get('/api/internal/kotiza/accounts/:id/busy', (req, res) => res.json(m.ocupadas.filter((o) => o.start < String(req.query.to) && o.end > String(req.query.from))))
   a.put('/api/internal/kotiza/appointments/:id', (req, res) => {
     m.recibido.push({ id: req.params.id, ...req.body })
     if (req.params.id === m.rechaza) return void res.status(400).end()
@@ -127,6 +128,75 @@ async function main() {
     revisar('mover la cita avisa la hora nueva', await hasta(() => ultimo().scheduledAt === instante(dia, '11:00').toISOString()), ultimo())
     await pedir(`/publico/citas/${c.clave}/mover`, 'POST', { fecha: dia, hora: '13:00' }, true)
     revisar('si el cliente pide otra hora, la orden queda en espera', await hasta(() => ultimo().status === 'PENDING'), ultimo())
+
+    /* ----- de vuelta: Magenta mueve, cancela o termina la orden ----- */
+    const avisa = async (cid: string, cuerpo: object, clave = process.env.INTERNAL_API_KEY!) => {
+      const r = await fetch(`${api}/internal/magenta/citas/${cid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-internal-key': clave }, body: JSON.stringify({ authorizaUserId: 'magenta-1', scheduledAt: null, durationMinutes: null, ...cuerpo }) })
+      return { status: r.status, cuerpo: await r.json() as any }
+    }
+    const confirmada = async (hora: string, cel: string) => {
+      const x = await ver((await cita(hora, cel)).cuerpo.cita.clave)
+      await hacer(x.id, { accion: 'confirmar' })
+      await hasta(async () => !(await ver(x.clave)).magentaPendiente)
+      return x
+    }
+    const v = await confirmada('15:00', '3007770001')
+    const alas = (h: string) => instante(dia, h).toISOString()
+    revisar('sin la clave interna no se puede cambiar una cita', (await avisa(v.id, { status: 'CANCELLED' }, 'otra')).status === 401 && (await ver(v.clave)).estado === 'CONFIRMADA')
+    revisar('desde otra cuenta tampoco', (await avisa(v.id, { status: 'CANCELLED', authorizaUserId: 'magenta-2' })).cuerpo.aplicada === false && (await ver(v.clave)).estado === 'CONFIRMADA')
+    m.recibido = []
+    const movida = await avisa(v.id, { status: 'SCHEDULED', scheduledAt: alas('17:00'), durationMinutes: 45 })
+    const trasMover = await ver(v.clave)
+    revisar('mover la orden mueve la cita, con su duración', movida.cuerpo.aplicada === true && trasMover.inicio.toISOString() === alas('17:00') && trasMover.fin.toISOString() === alas('17:45'), trasMover)
+    revisar('repetir el aviso no cambia nada', (await avisa(v.id, { status: 'SCHEDULED', scheduledAt: alas('17:00'), durationMinutes: 45 })).cuerpo.aplicada === false)
+    await reintentarMagenta()
+    revisar('y no se le devuelve a Magenta', m.recibido.length === 0 && !trasMover.magentaPendiente, m.recibido)
+    await pedir(`/publico/citas/${v.clave}/mover`, 'POST', { fecha: dia, hora: '08:00' }, true)
+    await hasta(async () => !(await ver(v.clave)).magentaPendiente)
+    revisar('ponerle fecha a la orden en espera confirma la cita', (await ver(v.clave)).estado === 'PENDIENTE' && (await avisa(v.id, { status: 'SCHEDULED', scheduledAt: alas('08:00') })).cuerpo.aplicada && (await ver(v.clave)).estado === 'CONFIRMADA')
+    m.caido = true
+    await hacer(v.id, { accion: 'mover', fecha: dia, hora: '08:30', forzar: true })
+    await new Promise((r) => setTimeout(r, 100))
+    revisar('si la cita también cambió aquí y no ha salido, vale la hora de aquí', (await avisa(v.id, { status: 'SCHEDULED', scheduledAt: alas('10:00') })).cuerpo.aplicada === false && (await ver(v.clave)).inicio.toISOString() === alas('08:30'))
+    m.caido = false
+    await reintentarMagenta()
+    await avisa(v.id, { status: 'COMPLETED', scheduledAt: alas('08:30') })
+    revisar('terminar la orden deja la cita atendida', (await ver(v.clave)).estado === 'ATENDIDA')
+    revisar('una cita atendida no se cancela desde Magenta', (await avisa(v.id, { status: 'CANCELLED' })).cuerpo.aplicada === false)
+    const w = await confirmada('15:00', '3007770002')
+    await avisa(w.id, { status: 'CANCELLED', scheduledAt: alas('15:00') })
+    const trasCancelar = await ver(w.clave)
+    revisar('cancelar la orden cancela la cita, y no figura como del cliente', trasCancelar.estado === 'CANCELADA' && !trasCancelar.canceloCliente)
+
+    /* ----- horas ocupadas en Magenta ----- */
+    const horas = async () => ((await pedir(`/publico/${slug}/horarios?servicios=MAN-AIR-001:1`, 'GET', undefined, true)).cuerpo.dias ?? []).find((x: any) => x.fecha === dia)?.horas as string[]
+    const antes = await horas()
+    // La respuesta de Magenta sirve 15 segundos: se adelanta el reloj para no esperarlos
+    const reloj = Date.now
+    let salto = 0
+    Date.now = () => reloj() + salto
+    m.ocupadas = [{ start: alas('15:00'), end: alas('16:00'), workOrderCode: 'MGT-001-00099', appointmentId: null }, { start: alas('17:00'), end: alas('18:00'), workOrderCode: 'MGT-001-00098', appointmentId: w.id }]
+    salto = 20_000
+    const luego = await horas()
+    revisar('una orden de Magenta quita esas horas', antes?.includes('15:00') && !luego.includes('14:30') && !luego.includes('15:30') && luego.includes('14:00') === antes.includes('14:00'), { antes, luego })
+    revisar('la orden de una cita propia no cuenta dos veces', luego.includes('17:00') === antes.includes('17:00'), { antes, luego })
+    const tarde = await cita('15:00', '3007770003')
+    revisar('el cliente no puede pedir esa hora', tarde.status === 409 && tarde.cuerpo.code === 'HORA_OCUPADA', tarde)
+    const mia = { fecha: dia, hora: '15:00', minutos: 60, cliente: { nombre: 'Beto Ruiz' } }
+    const choque = await pedir(`/negocios/${id}/citas`, 'POST', mia)
+    const insiste = await pedir(`/negocios/${id}/citas`, 'POST', { ...mia, forzar: true })
+    revisar('al negocio le avisa y puede insistir', choque.status === 409 && /Magenta/.test(choque.cuerpo.error) && insiste.status === 201, choque)
+    await hacer(insiste.cuerpo.id, { accion: 'cancelar' })
+    const lista = await pedir(`/negocios/${id}/magenta/ocupadas?desde=${dia}&hasta=${dia}`)
+    revisar('el negocio ve qué orden ocupa la hora', lista.cuerpo.length === 1 && lista.cuerpo[0].orden === 'MGT-001-00099', lista)
+    m.caido = true
+    salto = 40_000
+    revisar('con Magenta caída se usa lo último que dijo', !(await horas()).includes('15:00'))
+    salto = 7 * 3_600_000
+    revisar('y si pasa mucho tiempo se sigue sin ella', Array.isArray(await horas()))
+    Date.now = reloj
+    m.caido = false
+    m.ocupadas = []
 
     /* ----- Magenta caída ----- */
     m.caido = true
