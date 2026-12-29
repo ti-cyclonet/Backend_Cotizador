@@ -46,6 +46,8 @@ publico.get('/:slug', async (req, res, next) => {
       whatsapp: n.whatsapp,
       // Solo si el negocio la encendió
       presentacion: n.presentacion?.activa ? n.presentacion : null,
+      // La publicidad de un prestador turístico debe llevar su RNT (Ley 300 de 1996 y Ley 2068 de 2020)
+      rnt: (n.sector === 'turismo' && n.presentacion?.rnt) || null,
       sector: n.sector,
       categorias: sector?.categorias ?? [],
       unidades,

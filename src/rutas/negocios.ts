@@ -41,6 +41,7 @@ const esquema = z.object({
     direccion: z.string().trim().max(120).default(''),
     horario: z.string().trim().max(120).default(''),
     boton: z.string().trim().max(30).default(''),
+    rnt: z.string().trim().max(20).regex(/^\d*$/, 'El RNT solo lleva números').default(''),
   }).nullable().optional(),
   whatsapp: z.string().trim().max(20).nullable().default(null)
     .transform((v) => (v ? v.replace(/\D/g, '') : null))

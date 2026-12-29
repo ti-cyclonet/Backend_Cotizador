@@ -27,6 +27,8 @@ export interface Presentacion {
   direccion: string
   horario: string
   boton: string
+  /** Registro Nacional de Turismo: va siempre a la vista, aunque la portada esté apagada */
+  rnt?: string
 }
 
 export interface Negocio {
