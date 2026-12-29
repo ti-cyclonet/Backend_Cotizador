@@ -95,8 +95,8 @@ export interface Servicio { id: string; cantidad: number }
 export interface Momento { fecha: string; hora: string }
 
 const duracionPara = async (n: Negocio, config: ConfigAgenda, servicios: Servicio[]) => {
-  // En eventos la cita es la reunión para hablar del evento: no depende de lo que pida ni de cuántas personas vayan
-  if (n.sector === 'eventos') return duracionCita(config, [], [])
+  // En eventos y turismo la cita es para hablar del evento o del viaje: no depende de lo que pida ni de cuántas personas vayan
+  if (n.sector === 'eventos' || n.sector === 'turismo') return duracionCita(config, [], [])
   const todas = await catalogo.unidades(n.sector, { especialidades: [] })
   return duracionCita(config, (todas ?? []).filter((u) => u.codigo in n.unidades), servicios)
 }

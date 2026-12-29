@@ -7,6 +7,7 @@ import { sectorSalud, especialidadesSalud, categoriasSalud, unidadesSalud, secto
 import { sectorMantenimiento, especialidadesMantenimiento, categoriasMantenimiento, unidadesMantenimiento, FUENTES_MANTENIMIENTO } from './mantenimiento'
 import { sectorEventos, especialidadesEventos, categoriasEventos, unidadesEventos, FUENTES_EVENTOS } from './eventos'
 import { sectorBelleza, especialidadesBelleza, categoriasBelleza, unidadesBelleza, FUENTES_BELLEZA } from './belleza'
+import { sectorTurismo, especialidadesTurismo, categoriasTurismo, unidadesTurismo, FUENTES_TURISMO } from './turismo'
 
 export interface DatosSector {
   sector: { slug: string; nombre: string; descripcion: string; icono: string; orden: number; referencia: Record<string, unknown> }
@@ -22,6 +23,7 @@ export const SECTORES: DatosSector[] = [
   { sector: sectorMantenimiento, especialidades: especialidadesMantenimiento, categorias: categoriasMantenimiento, unidades: unidadesMantenimiento, fuentes: FUENTES_MANTENIMIENTO },
   { sector: sectorEventos, especialidades: especialidadesEventos, categorias: categoriasEventos, unidades: unidadesEventos, fuentes: FUENTES_EVENTOS },
   { sector: sectorBelleza, especialidades: especialidadesBelleza, categorias: categoriasBelleza, unidades: unidadesBelleza, fuentes: FUENTES_BELLEZA },
+  { sector: sectorTurismo, especialidades: especialidadesTurismo, categorias: categoriasTurismo, unidades: unidadesTurismo, fuentes: FUENTES_TURISMO },
 ]
 
 export { sectoresProximos }
