@@ -165,8 +165,26 @@ model Negocio {
   cotizaciones   Cotizacion[]
   citas          Cita[]
   bloqueos       BloqueoAgenda[]
+  fotos          FotoServicio[]
 
   @@index([cuentaId, creadoEn])
+}
+
+/// Foto que el negocio le puso a uno de sus servicios (src/lib/fotos.ts)
+model FotoServicio {
+  negocioId     String   @db.Uuid
+  negocio       Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  /// Código de la unidad constructiva
+  codigo        String
+  /// Cambia con la foto: va en su dirección para que el navegador la guarde sin quedarse con la vieja
+  version       String
+  tipo          String
+  foto          Bytes
+  /// La que se ve en la lista
+  mini          Bytes
+  actualizadoEn DateTime @updatedAt
+
+  @@id([negocioId, codigo])
 }
 
 enum EstadoCotizacion {
