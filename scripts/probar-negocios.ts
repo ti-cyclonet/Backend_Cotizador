@@ -215,6 +215,45 @@ async function main() {
     const viajes = await conRnt('123456')
     revisar('el RNT sale en el cotizador aunque la portada esté apagada', (await pedir(`/publico/${viajes.cuerpo.slug}`, {}, null)).cuerpo.rnt === '123456', viajes)
     revisar('un RNT con letras no pasa', (await conRnt('abc')).status === 400)
+    /* ---------- fotos de los servicios ---------- */
+    const webp = (n: number) => `data:image/webp;base64,${Buffer.concat([Buffer.from('RIFF0000WEBP'), Buffer.from(`foto-${n}`)]).toString('base64')}`
+    const deF = firmar('prueba-f'), nid = viajes.cuerpo.id, vs = viajes.cuerpo.slug
+    const poner = (codigo: string, n: number, quien = deF, negocioId = nid, foto = webp(n)) =>
+      pedir(`/negocios/${negocioId}/fotos/${codigo}`, { method: 'PUT', body: JSON.stringify({ foto, mini: webp(n + 1000) }) }, quien)
+    const f1 = await poner('TUR-TOU-001', 1)
+    revisar('se guarda la foto de un servicio', f1.status === 200 && /^[0-9a-f]{12}$/.test(f1.cuerpo.version), f1)
+    const vista = async () => (await pedir(`/publico/${vs}`, {}, null)).cuerpo.unidades.find((u: any) => u.codigo === 'TUR-TOU-001')?.foto
+    revisar('el cotizador dice qué servicio tiene foto', (await vista()) === f1.cuerpo.version)
+    const imagen = (q: string) => fetch(`${api}/publico/${vs}/fotos/TUR-TOU-001${q}`)
+    const grande = await imagen(`?v=${f1.cuerpo.version}`), mini = await imagen(`?v=${f1.cuerpo.version}&t=mini`), vieja = await imagen('?v=otra')
+    revisar('la foto se ve sin cuenta, desde otra página y se guarda en el navegador', grande.status === 200 && grande.headers.get('content-type') === 'image/webp'
+      && grande.headers.get('cross-origin-resource-policy') === 'cross-origin' && /immutable/.test(grande.headers.get('cache-control') ?? ''), Object.fromEntries(grande.headers))
+    revisar('la miniatura es otra imagen', (await grande.text()).endsWith('foto-1') && (await mini.text()).endsWith('foto-1001'))
+    revisar('con una versión vieja no queda guardada', vieja.headers.get('cache-control') === 'no-cache')
+    const f2 = await poner('TUR-TOU-001', 2)
+    revisar('cambiar la foto cambia su versión', f2.cuerpo.version !== f1.cuerpo.version && (await vista()) === f2.cuerpo.version)
+    revisar('otra cuenta no puede poner fotos', (await poner('TUR-TOU-001', 3, firmar('prueba-g'))).status === 404)
+    revisar('sin cuenta tampoco', (await pedir(`/negocios/${nid}/fotos/TUR-TOU-001`, { method: 'PUT', body: '{}' }, null)).status === 401)
+    revisar('un archivo que no es imagen no pasa', (await poner('TUR-TOU-001', 3, deF, nid, `data:image/webp;base64,${Buffer.from('<script>').toString('base64')}`)).status === 400)
+    revisar('un SVG no pasa', (await poner('TUR-TOU-001', 3, deF, nid, 'data:image/svg+xml;base64,AAAA')).status === 400)
+    revisar('un recargo o un código ajeno no llevan foto', (await poner('TUR-REC-001', 3)).status === 400 && (await poner('EVE-XXX-001', 3)).status === 400)
+    const codigos = (await pedir('/sectores/turismo/unidades', {}, null)).cuerpo.filter((u: any) => u.tipo === 'SERVICIO' && u.codigo !== 'TUR-TOU-001').map((u: any) => u.codigo)
+    await pedir(`/negocios/${nid}`, { method: 'PUT', body: JSON.stringify(negocio('Viajes', { sector: 'turismo', especialidades: [], unidades: Object.fromEntries(['TUR-TOU-001', ...codigos.slice(0, 40)].map((c) => [c, 1000])) })) }, deF)
+    for (const c of codigos.slice(0, 39)) await poner(c, 9)
+    const pasada = await poner(codigos[39], 9)
+    revisar('la foto 41 no pasa', pasada.status === 409 && pasada.cuerpo.code === 'LIMITE_FOTOS', pasada)
+    revisar('al tope todavía se puede cambiar una', (await poner('TUR-TOU-001', 10)).status === 200)
+    await pedir(`/negocios/${nid}`, { method: 'PUT', body: JSON.stringify(negocio('Viajes', { sector: 'turismo', especialidades: [], unidades: { 'TUR-TOU-001': 1000 } })) }, deF)
+    const cambia = await poner(codigos[39], 11), quedan = (await pedir(`/negocios/${nid}/fotos`, {}, deF)).cuerpo
+    revisar('la de un servicio que ya no ofrece le da campo a la nueva', cambia.status === 200 && Object.keys(quedan.fotos).length === 40 && !!quedan.fotos['TUR-TOU-001'], quedan)
+    await pedir(`/negocios/${nid}/fotos/TUR-TOU-001`, { method: 'DELETE' }, deF)
+    revisar('se puede quitar', (await vista()) === undefined && (await imagen('')).status === 404)
+    const salud = await pedir(`/negocios/${randomUUID()}`, { method: 'PUT', body: JSON.stringify(negocio('Consultorio', { sector: 'salud', especialidades: [], unidades: { [(await pedir('/sectores/salud/unidades', {}, null)).cuerpo.find((u: any) => u.tipo === 'SERVICIO').codigo]: 90000 } })) }, firmar('prueba-h'))
+    const enSalud = await poner(Object.keys(salud.cuerpo.unidades)[0], 1, firmar('prueba-h'), salud.cuerpo.id)
+    revisar('en salud no hay fotos', salud.cuerpo.sector === 'salud' && enSalud.cuerpo.code === 'SIN_FOTOS', enSalud)
+    await pedir(`/negocios/${nid}`, { method: 'DELETE' }, deF)
+    revisar('al borrar el cotizador se van sus fotos', await prisma.fotoServicio.count({ where: { negocioId: nid } }) === 0)
+
     const mant = sectores.cuerpo.find((s: any) => s.slug === 'mantenimiento')
     revisar('el sector mantenimiento está activo desde la base', mant?.activo === true && mant.totalUnidades > 50, mant)
     const air = (await unidades()).find((u) => u.codigo === 'MAN-AIR-001')

@@ -8,6 +8,7 @@ import { cuenta } from './rutas/cuenta'
 import { negocios } from './rutas/negocios'
 import { publico } from './rutas/publico'
 import { rutasAgenda } from './rutas/agenda'
+import { rutasFotos } from './rutas/fotos'
 import { citas } from './rutas/citas'
 import { origenCatalogo } from './lib/catalogo'
 
@@ -21,7 +22,11 @@ app.set('trust proxy', 1)
 app.use(helmet())
 app.use(cors({ origin: origenes, credentials: true }))
 app.use(express.json({ limit: '2mb' }))
-app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }))
+// Las fotos llevan su propio límite: un cotizador puede pedir varias decenas al abrirse
+const esFoto = (ruta: string) => /^\/api\/publico\/[^/]+\/fotos\//.test(ruta)
+const limite = (limit: number, skip: (req: express.Request) => boolean) => rateLimit({ windowMs: 60_000, limit, skip, standardHeaders: 'draft-7', legacyHeaders: false })
+app.use('/api', limite(300, (req) => esFoto(req.originalUrl)))
+app.use('/api', limite(2000, (req) => !esFoto(req.originalUrl)))
 
 app.get('/api/estado', (_req, res) => res.json({
   ok: true, servicio: 'kotiza', catalogo: origenCatalogo(), base: Boolean(process.env.DATABASE_URL), hora: new Date().toISOString(),
@@ -29,6 +34,7 @@ app.get('/api/estado', (_req, res) => res.json({
 app.use('/api/sectores', sectores)
 app.use('/api/cuenta', cuenta)
 app.use('/api/negocios/:id', (req, res, next) => (/^\/(agenda|bloqueos|citas|magenta)(\/|$)/.test(req.path) ? rutasAgenda(req, res, next) : next()))
+app.use('/api/negocios/:id/fotos', rutasFotos)
 app.use('/api/negocios', negocios)
 app.use('/api/publico/citas', citas)
 app.use('/api/publico', publico)

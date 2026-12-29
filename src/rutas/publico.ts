@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { catalogo } from '../lib/catalogo'
 import { exigirBase } from '../lib/base'
+import { fotos } from '../lib/fotos'
 import { datos } from '../lib/negocios'
 import { agenda } from '../lib/agenda'
 import { correo, direccion, fecha, hora, responderError } from './agenda'
@@ -27,15 +28,18 @@ publico.get('/:slug', async (req, res, next) => {
     const { negocio: n } = r
     if (!r.activo) return res.status(423).json({ error: `${n.nombre || 'Este negocio'} tiene su cotizador en pausa por ahora`, code: 'PAUSADO' })
 
-    const [sector, todas] = await Promise.all([
+    const [sector, todas, conFoto] = await Promise.all([
       catalogo.sector(n.sector),
       catalogo.unidades(n.sector, { especialidades: [] }),
+      fotos.de(n),
     ])
     const unidades = (todas ?? [])
       .filter((u) => u.codigo in n.unidades)
       .map((u) => ({
         codigo: u.codigo, nombre: u.nombre, resumen: u.resumen, unidad: u.unidad,
         tipo: u.tipo, modo: u.modo, categoria: u.categoria, precio: n.unidades[u.codigo],
+        // Versión de su foto: con ella se arma la dirección /fotos/:codigo?v=
+        ...(conFoto[u.codigo] ? { foto: conFoto[u.codigo] } : {}),
       }))
 
     res.set('Cache-Control', 'no-store')
@@ -58,6 +62,19 @@ publico.get('/:slug', async (req, res, next) => {
       agenda: r.agenda,
       pideDireccion: r.pideDireccion,
     })
+  } catch (e) { next(e) }
+})
+
+/** Foto de un servicio: ?v=versión, y ?t=mini para la de la lista */
+publico.get('/:slug/fotos/:codigo', async (req, res, next) => {
+  try {
+    const f = await fotos.ver(slug(req.params.slug), String(req.params.codigo).slice(0, 30), req.query.t === 'mini')
+    if (!f) return res.status(404).json({ error: 'Foto no encontrada' })
+    // Con su versión en la dirección nunca cambia: el navegador no la vuelve a pedir
+    res.set('Cache-Control', req.query.v === f.version ? 'public, max-age=31536000, immutable' : 'no-cache')
+    // La página está en otro dominio
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    res.type(f.tipo).send(Buffer.from(f.datos))
   } catch (e) { next(e) }
 })
 
