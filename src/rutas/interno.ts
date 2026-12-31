@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { exigirBase } from '../lib/base'
 import { agenda } from '../lib/agenda'
+import { metricasEcosistema } from '../lib/metricas'
 
 /** Rutas entre backends: con INTERNAL_API_KEY en x-internal-key, no con la sesión de una persona. */
 export const interno = Router()
@@ -28,4 +29,9 @@ interno.put('/magenta/citas/:id', async (req, res, next) => {
     const d = orden.parse(req.body)
     res.json({ aplicada: await agenda.desdeMagenta(id, { cuentaId: d.authorizaUserId, estado: d.status, inicio: d.scheduledAt ? new Date(d.scheduledAt) : null, minutos: d.durationMinutes }) })
   } catch (e) { next(e) }
+})
+
+/** Uso y cifras de Kotiza para el inicio de Authoriza. */
+interno.get('/metrics', async (_req, res, next) => {
+  try { res.json(await metricasEcosistema()) } catch (e) { next(e) }
 })
